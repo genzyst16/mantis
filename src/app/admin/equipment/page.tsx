@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import { Activity } from "lucide-react";
 import { AddEquipmentModal } from "@/components/AddEquipmentModal";
+import { BulkAddEquipmentModal } from "@/components/BulkAddEquipmentModal";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
 
 export default async function AdminEquipmentPage() {
@@ -21,7 +22,7 @@ export default async function AdminEquipmentPage() {
     .select("*, properties(property_name), maintenance_areas(area_name)")
     .order("created_at", { ascending: false });
 
-  const { data: properties } = await supabase.from("properties").select("id, property_name");
+  const { data: properties } = await supabase.from("properties").select("id, property_name, property_code").order("property_name");
   const { data: categories } = await supabase.from("equipment_categories").select("id, name").order("name");
 
   return (
@@ -29,7 +30,10 @@ export default async function AdminEquipmentPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Equipment Registry</h2>
         {canCreate && (
-          <AddEquipmentModal properties={properties || []} categories={categories || []} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BulkAddEquipmentModal properties={properties || []} categories={categories || []} />
+            <AddEquipmentModal properties={properties || []} categories={categories || []} />
+          </div>
         )}
       </div>
 

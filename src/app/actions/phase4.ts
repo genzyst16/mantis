@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { getUserPermissions, hasPermission } from "@/lib/permissions";
 
 export async function addProperty(propertyName: string, propertyCode: string) {
   const supabase = await createClient();
@@ -45,6 +46,134 @@ export async function addEquipment(data: {
   if (error) return { error: error.message };
   revalidatePath("/admin/equipment");
   return { success: true };
+}
+
+export interface BulkEquipmentInput {
+  equipment_code: string;
+  equipment_name: string;
+  equipment_category?: string;
+  property_id: string;
+  manufacturer?: string;
+  model?: string;
+  serial_number?: string;
+}
+
+export async function bulkAddEquipment(
+  items: BulkEquipmentInput[],
+  options?: { skipDuplicates?: boolean }
+) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "equipment.create")) {
+    return { error: "You do not have permission to add equipment." };
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: "Please provide at least one equipment item." };
+  }
+
+  if (items.length > 500) {
+    return { error: "Maximum 500 equipment items can be added at once." };
+  }
+
+  const normalized = items.map((item) => ({
+    equipment_code: (item.equipment_code ?? "").trim(),
+    equipment_name: (item.equipment_name ?? "").trim(),
+    equipment_category: (item.equipment_category ?? "").trim(),
+    property_id: (item.property_id ?? "").trim(),
+    manufacturer: (item.manufacturer ?? "").trim(),
+    model: (item.model ?? "").trim(),
+    serial_number: (item.serial_number ?? "").trim(),
+  }));
+
+  const invalidRows: number[] = [];
+  normalized.forEach((row, index) => {
+    if (!row.equipment_code || !row.equipment_name || !row.property_id) {
+      invalidRows.push(index + 1);
+    }
+  });
+
+  if (invalidRows.length > 0) {
+    const sample = invalidRows.slice(0, 5).join(", ");
+    const suffix = invalidRows.length > 5 ? ` (and ${invalidRows.length - 5} more)` : "";
+    return {
+      error: `Row(s) ${sample}${suffix} are missing required fields (equipment code, name, or property).`,
+    };
+  }
+
+  const seenCodes = new Set<string>();
+  const batchDuplicates: string[] = [];
+  for (const row of normalized) {
+    if (seenCodes.has(row.equipment_code)) {
+      if (!batchDuplicates.includes(row.equipment_code)) {
+        batchDuplicates.push(row.equipment_code);
+      }
+    } else {
+      seenCodes.add(row.equipment_code);
+    }
+  }
+
+  if (batchDuplicates.length > 0) {
+    const sample = batchDuplicates.slice(0, 10).join(", ");
+    const suffix = batchDuplicates.length > 10 ? ` (and ${batchDuplicates.length - 10} more)` : "";
+    return {
+      error: `Duplicate equipment codes found in submission: ${sample}${suffix}`,
+    };
+  }
+
+  const codes = normalized.map((r) => r.equipment_code);
+  const { data: existingRows, error: checkError } = await supabase
+    .from("equipment")
+    .select("equipment_code")
+    .in("equipment_code", codes);
+
+  if (checkError) {
+    return { error: checkError.message };
+  }
+
+  const existingCodeSet = new Set((existingRows || []).map((r) => r.equipment_code));
+  const skippedCodes = codes.filter((c) => existingCodeSet.has(c));
+
+  if (skippedCodes.length > 0 && !options?.skipDuplicates) {
+    const sample = skippedCodes.slice(0, 10).join(", ");
+    const suffix = skippedCodes.length > 10 ? ` (and ${skippedCodes.length - 10} more)` : "";
+    return {
+      error: `The following equipment code(s) already exist: ${sample}${suffix}`,
+    };
+  }
+
+  const rowsToInsert = normalized.filter((r) => !existingCodeSet.has(r.equipment_code));
+
+  if (rowsToInsert.length === 0) {
+    return { error: "All provided equipment codes already exist in the registry." };
+  }
+
+  const payload = rowsToInsert.map((r) => ({
+    equipment_code: r.equipment_code,
+    equipment_name: r.equipment_name,
+    property_id: r.property_id,
+    equipment_category: r.equipment_category || null,
+    manufacturer: r.manufacturer || null,
+    model: r.model || null,
+    serial_number: r.serial_number || null,
+  }));
+
+  const { error } = await supabase.from("equipment").insert(payload);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/equipment");
+  return {
+    success: true,
+    insertedCount: payload.length,
+    skippedCount: skippedCodes.length,
+    skippedCodes,
+  };
 }
 
 export async function createTemplate(name: string, description: string, fields: any[]) {
