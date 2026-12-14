@@ -1,10 +1,22 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { getUserPermissions, hasPermission } from "@/lib/permissions";
 
 export async function getReportDetails(reportId: string) {
   const supabase = await createClient();
-  const { data: report, error } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  const canViewAllReports =
+    hasPermission(userPerms, "reports.view") ||
+    hasPermission(userPerms, "equipment.view");
+  const client = canViewAllReports ? createAdminClient() : supabase;
+
+  const { data: report, error } = await client
     .from("inspection_reports")
     .select(`
       *,
