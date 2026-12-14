@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Plus } from "lucide-react";
 import { addEquipment } from "@/app/actions/phase4";
+import { isGeneratorSetsCategory } from "@/lib/equipment";
 
 export function AddEquipmentModal({ properties, categories }: { properties: any[], categories: any[] }) {
   const [open, setOpen] = useState(false);
@@ -17,6 +18,18 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [propertyId, setPropertyId] = useState("");
+  const [loadCapacity, setLoadCapacity] = useState("");
+
+  const showLoadCapacity = isGeneratorSetsCategory(category);
+  const selectedPropertyName = properties.find(p => p.id === propertyId)?.property_name;
+
+  const handleCategoryChange = (value: string | null) => {
+    const next = value ?? "";
+    setCategory(next);
+    if (!isGeneratorSetsCategory(next)) {
+      setLoadCapacity("");
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +40,8 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
       equipment_code: code,
       equipment_name: name,
       equipment_category: category,
-      property_id: propertyId
+      property_id: propertyId,
+      load_capacity: showLoadCapacity ? loadCapacity : undefined,
     });
 
     if (result.error) {
@@ -38,6 +52,7 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
       setName("");
       setCategory("");
       setPropertyId("");
+      setLoadCapacity("");
     }
     setIsSubmitting(false);
   };
@@ -55,8 +70,10 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
           <div className="space-y-2">
             <Label>Property</Label>
             <Select onValueChange={(v) => v && setPropertyId(v)} value={propertyId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select property..." />
+              <SelectTrigger className="w-full">
+                <span className="truncate flex-1 text-left">
+                  {selectedPropertyName || <span className="text-muted-foreground">Select property...</span>}
+                </span>
               </SelectTrigger>
               <SelectContent>
                 {properties.map(p => (
@@ -75,8 +92,8 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
           </div>
           <div className="space-y-2">
             <Label>Category</Label>
-            <Select onValueChange={(v) => v && setCategory(v)} value={category}>
-              <SelectTrigger>
+            <Select onValueChange={handleCategoryChange} value={category}>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select category..." />
               </SelectTrigger>
               <SelectContent>
@@ -86,6 +103,17 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
               </SelectContent>
             </Select>
           </div>
+
+          {showLoadCapacity && (
+            <div className="space-y-2">
+              <Label>Load Capacity</Label>
+              <Input
+                value={loadCapacity}
+                onChange={e => setLoadCapacity(e.target.value)}
+                placeholder="e.g. 500 kVA or 400 kW"
+              />
+            </div>
+          )}
           
           <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

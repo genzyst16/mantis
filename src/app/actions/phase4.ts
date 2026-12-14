@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
+import { isGeneratorSetsCategory } from "@/lib/equipment";
 
 export async function addProperty(propertyName: string, propertyCode: string) {
   const supabase = await createClient();
@@ -35,16 +36,50 @@ export async function deleteProperty(id: string) {
   return { success: true };
 }
 
+function revalidateEquipmentPaths() {
+  revalidatePath("/admin/equipment");
+  revalidatePath("/admin/checkpoints");
+  revalidatePath("/admin/reports/equipment");
+}
+
 export async function addEquipment(data: {
   equipment_code: string;
   equipment_name: string;
   equipment_category: string;
   property_id: string;
+  load_capacity?: string;
 }) {
   const supabase = await createClient();
-  const { error } = await supabase.from("equipment").insert(data);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "equipment.create")) {
+    return { error: "You do not have permission to add equipment." };
+  }
+
+  const equipment_code = (data.equipment_code ?? "").trim();
+  const equipment_name = (data.equipment_name ?? "").trim();
+  const equipment_category = (data.equipment_category ?? "").trim();
+  const property_id = (data.property_id ?? "").trim();
+
+  if (!equipment_code || !equipment_name || !property_id) {
+    return { error: "Equipment code, name, and property are required." };
+  }
+
+  const { error } = await supabase.from("equipment").insert({
+    equipment_code,
+    equipment_name,
+    equipment_category: equipment_category || null,
+    property_id,
+    load_capacity: isGeneratorSetsCategory(equipment_category)
+      ? data.load_capacity?.trim() || null
+      : null,
+  });
   if (error) return { error: error.message };
-  revalidatePath("/admin/equipment");
+  revalidateEquipmentPaths();
   return { success: true };
 }
 
@@ -53,6 +88,7 @@ export interface BulkEquipmentInput {
   equipment_name: string;
   equipment_category?: string;
   property_id: string;
+  load_capacity?: string;
   manufacturer?: string;
   model?: string;
   serial_number?: string;
@@ -87,6 +123,7 @@ export async function bulkAddEquipment(
     equipment_name: (item.equipment_name ?? "").trim(),
     equipment_category: (item.equipment_category ?? "").trim(),
     property_id: (item.property_id ?? "").trim(),
+    load_capacity: (item.load_capacity ?? "").trim(),
     manufacturer: (item.manufacturer ?? "").trim(),
     model: (item.model ?? "").trim(),
     serial_number: (item.serial_number ?? "").trim(),
@@ -159,6 +196,9 @@ export async function bulkAddEquipment(
     equipment_name: r.equipment_name,
     property_id: r.property_id,
     equipment_category: r.equipment_category || null,
+    load_capacity: isGeneratorSetsCategory(r.equipment_category)
+      ? r.load_capacity || null
+      : null,
     manufacturer: r.manufacturer || null,
     model: r.model || null,
     serial_number: r.serial_number || null,
@@ -167,13 +207,107 @@ export async function bulkAddEquipment(
   const { error } = await supabase.from("equipment").insert(payload);
   if (error) return { error: error.message };
 
-  revalidatePath("/admin/equipment");
+  revalidateEquipmentPaths();
   return {
     success: true,
     insertedCount: payload.length,
     skippedCount: skippedCodes.length,
     skippedCodes,
   };
+}
+
+export async function updateEquipment(
+  id: string,
+  data: {
+    equipment_code: string;
+    equipment_name: string;
+    equipment_category?: string;
+    property_id: string;
+    load_capacity?: string;
+    status?: string;
+  }
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "equipment.edit")) {
+    return { error: "You do not have permission to edit equipment." };
+  }
+
+  const equipment_code = (data.equipment_code ?? "").trim();
+  const equipment_name = (data.equipment_name ?? "").trim();
+  const property_id = (data.property_id ?? "").trim();
+  const equipment_category = (data.equipment_category ?? "").trim();
+
+  if (!equipment_code || !equipment_name || !property_id) {
+    return { error: "Equipment code, name, and property are required." };
+  }
+
+  const { error } = await supabase
+    .from("equipment")
+    .update({
+      equipment_code,
+      equipment_name,
+      equipment_category: equipment_category || null,
+      property_id,
+      load_capacity: isGeneratorSetsCategory(equipment_category)
+        ? data.load_capacity?.trim() || null
+        : null,
+      status: data.status || "Active",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) return { error: error.message };
+  revalidateEquipmentPaths();
+  return { success: true };
+}
+
+export async function archiveEquipment(id: string, archive: boolean) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "equipment.edit")) {
+    return { error: "You do not have permission to archive or restore equipment." };
+  }
+
+  const { error } = await supabase
+    .from("equipment")
+    .update({
+      status: archive ? "Archived" : "Active",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) return { error: error.message };
+  revalidateEquipmentPaths();
+  return { success: true };
+}
+
+export async function deleteEquipment(id: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "equipment.delete")) {
+    return { error: "You do not have permission to delete equipment." };
+  }
+
+  const { error } = await supabase.from("equipment").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidateEquipmentPaths();
+  return { success: true };
 }
 
 export async function createTemplate(name: string, description: string, fields: any[]) {

@@ -13,6 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { bulkAddEquipment, type BulkEquipmentInput } from "@/app/actions/phase4";
+import { isGeneratorSetsCategory } from "@/lib/equipment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +43,7 @@ interface ManualRow {
   equipment_code: string;
   equipment_name: string;
   equipment_category: string;
+  load_capacity: string;
   property_id: string;
 }
 
@@ -51,6 +53,7 @@ interface ParsedUploadRow {
   equipment_code: string;
   equipment_name: string;
   equipment_category: string;
+  load_capacity: string;
   raw_property: string;
   manufacturer: string;
   model: string;
@@ -67,6 +70,7 @@ const HEADER_ALIASES = {
   code: ["equipment_code", "code", "tag_number", "tag", "asset_code"],
   name: ["equipment_name", "name", "equipment", "title"],
   category: ["equipment_category", "category", "type"],
+  load_capacity: ["load_capacity", "load", "capacity", "kva", "kw", "rating"],
   property: ["property_code", "property_name", "property", "property_id", "site"],
   manufacturer: ["manufacturer", "brand", "make"],
   model: ["model"],
@@ -88,6 +92,7 @@ function createEmptyManualRow(defaultPropertyId = "", defaultCategory = ""): Man
     equipment_code: "",
     equipment_name: "",
     equipment_category: defaultCategory,
+    load_capacity: "",
     property_id: defaultPropertyId,
   };
 }
@@ -274,10 +279,26 @@ export function BulkAddEquipmentModal({
   );
   const invalidUploadCount = evaluatedUploadRows.length - validUploadRows.length;
 
+  const showManualLoadCapacity =
+    isGeneratorSetsCategory(defaultCategory) ||
+    manualRows.some((r) => isGeneratorSetsCategory(r.equipment_category));
+
+  const showUploadLoadCapacity = evaluatedUploadRows.some(
+    (r) => isGeneratorSetsCategory(r.equipment_category) || r.load_capacity.trim() !== ""
+  );
+
   // Manual table handlers
   const updateManualRow = (id: string, field: keyof Omit<ManualRow, "id">, value: string) => {
     setBanner(null);
-    setManualRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+    setManualRows((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        if (field === "equipment_category" && !isGeneratorSetsCategory(value)) {
+          return { ...r, equipment_category: value, load_capacity: "" };
+        }
+        return { ...r, [field]: value };
+      })
+    );
   };
 
   const handleAddRows = (count: number) => {
@@ -304,7 +325,13 @@ export function BulkAddEquipmentModal({
 
   const applyDefaultCategoryToAll = () => {
     setBanner(null);
-    setManualRows((prev) => prev.map((r) => ({ ...r, equipment_category: defaultCategory })));
+    setManualRows((prev) =>
+      prev.map((r) => ({
+        ...r,
+        equipment_category: defaultCategory,
+        load_capacity: isGeneratorSetsCategory(defaultCategory) ? r.load_capacity : "",
+      }))
+    );
   };
 
   const handleClearManualRows = () => {
@@ -316,14 +343,17 @@ export function BulkAddEquipmentModal({
   const handleDownloadTemplate = () => {
     const sampleProperty =
       properties[0]?.property_code || properties[0]?.property_name || "PROP-001";
-    const sampleCategory = categories[0]?.name || "General";
-    const secondCategory = categories[1]?.name || sampleCategory;
+    const genSetCategory = categories.find((c) => isGeneratorSetsCategory(c.name))?.name;
+    const firstCategory = genSetCategory || categories[0]?.name || "General";
+    const secondCategory =
+      categories.find((c) => c.name !== firstCategory)?.name || categories[0]?.name || "General";
 
     const sampleRows = [
       {
         equipment_code: "GEN-001",
         equipment_name: "Main Backup Generator",
-        equipment_category: sampleCategory,
+        equipment_category: firstCategory,
+        load_capacity: genSetCategory ? "500 kVA" : "",
         property_code: sampleProperty,
         manufacturer: "Caterpillar",
         model: "C15",
@@ -333,6 +363,7 @@ export function BulkAddEquipmentModal({
         equipment_code: "PUMP-002",
         equipment_name: "Booster Water Pump",
         equipment_category: secondCategory,
+        load_capacity: "",
         property_code: sampleProperty,
         manufacturer: "Grundfos",
         model: "CR-32",
@@ -382,6 +413,7 @@ export function BulkAddEquipmentModal({
         const equipment_code = extractField(normalizedRecord, HEADER_ALIASES.code);
         const equipment_name = extractField(normalizedRecord, HEADER_ALIASES.name);
         const equipment_category = extractField(normalizedRecord, HEADER_ALIASES.category);
+        const load_capacity = extractField(normalizedRecord, HEADER_ALIASES.load_capacity);
         const raw_property = extractField(normalizedRecord, HEADER_ALIASES.property);
         const manufacturer = extractField(normalizedRecord, HEADER_ALIASES.manufacturer);
         const model = extractField(normalizedRecord, HEADER_ALIASES.model);
@@ -392,6 +424,7 @@ export function BulkAddEquipmentModal({
           !equipment_code &&
           !equipment_name &&
           !equipment_category &&
+          !load_capacity &&
           !raw_property &&
           !manufacturer &&
           !model &&
@@ -406,6 +439,7 @@ export function BulkAddEquipmentModal({
           equipment_code,
           equipment_name,
           equipment_category,
+          load_capacity,
           raw_property,
           manufacturer,
           model,
@@ -479,6 +513,9 @@ export function BulkAddEquipmentModal({
       equipment_code: r.equipment_code.trim(),
       equipment_name: r.equipment_name.trim(),
       equipment_category: r.equipment_category.trim() || undefined,
+      load_capacity: isGeneratorSetsCategory(r.equipment_category)
+        ? r.load_capacity.trim() || undefined
+        : undefined,
       property_id: r.property_id,
     }));
 
@@ -497,6 +534,9 @@ export function BulkAddEquipmentModal({
       equipment_code: r.equipment_code.trim(),
       equipment_name: r.equipment_name.trim(),
       equipment_category: r.equipment_category.trim() || undefined,
+      load_capacity: isGeneratorSetsCategory(r.equipment_category)
+        ? r.load_capacity.trim() || undefined
+        : undefined,
       property_id: r.resolvedPropertyId,
       manufacturer: r.manufacturer.trim() || undefined,
       model: r.model.trim() || undefined,
@@ -629,6 +669,9 @@ export function BulkAddEquipmentModal({
                     <th className="px-2 py-2 text-left min-w-[130px]">Equipment Code *</th>
                     <th className="px-2 py-2 text-left min-w-[170px]">Equipment Name *</th>
                     <th className="px-2 py-2 text-left min-w-[140px]">Category</th>
+                    {showManualLoadCapacity && (
+                      <th className="px-2 py-2 text-left min-w-[130px]">Load Capacity</th>
+                    )}
                     <th className="px-2 py-2 text-left min-w-[160px]">Property *</th>
                     <th className="w-10 px-2 py-2 text-center"></th>
                   </tr>
@@ -680,6 +723,22 @@ export function BulkAddEquipmentModal({
                             ))}
                           </select>
                         </td>
+                        {showManualLoadCapacity && (
+                          <td className="px-2 py-1.5">
+                            {isGeneratorSetsCategory(row.equipment_category) ? (
+                              <Input
+                                value={row.load_capacity}
+                                onChange={(e) =>
+                                  updateManualRow(row.id, "load_capacity", e.target.value)
+                                }
+                                placeholder="e.g. 500 kVA"
+                                className="h-8"
+                              />
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-2 py-1.5">
                           <select
                             value={row.property_id}
@@ -840,7 +899,7 @@ export function BulkAddEquipmentModal({
                   <p>Upload a `.xlsx`, `.xls`, or `.csv` file to preview rows before importing.</p>
                   <p className="text-xs mt-1">
                     Supported columns: `equipment_code`, `equipment_name`, `equipment_category`,
-                    `property_code`, `manufacturer`, `model`, `serial_number`.
+                    `load_capacity`, `property_code`, `manufacturer`, `model`, `serial_number`.
                   </p>
                 </div>
               ) : (
@@ -851,6 +910,9 @@ export function BulkAddEquipmentModal({
                       <th className="px-2 py-2 text-left">Code</th>
                       <th className="px-2 py-2 text-left">Name</th>
                       <th className="px-2 py-2 text-left">Category</th>
+                      {showUploadLoadCapacity && (
+                        <th className="px-2 py-2 text-left">Load Capacity</th>
+                      )}
                       <th className="px-2 py-2 text-left">Property</th>
                       <th className="px-2 py-2 text-left">Status</th>
                       <th className="w-10 px-2 py-2"></th>
@@ -870,6 +932,13 @@ export function BulkAddEquipmentModal({
                         <td className="px-2 py-1.5 text-muted-foreground">
                           {row.equipment_category || "—"}
                         </td>
+                        {showUploadLoadCapacity && (
+                          <td className="px-2 py-1.5 text-muted-foreground">
+                            {isGeneratorSetsCategory(row.equipment_category)
+                              ? row.load_capacity || "—"
+                              : "—"}
+                          </td>
+                        )}
                         <td className="px-2 py-1.5">
                           {row.resolvedPropertyLabel || row.raw_property || "—"}
                         </td>
