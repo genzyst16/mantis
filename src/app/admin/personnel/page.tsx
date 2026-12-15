@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Shield, HardHat, Monitor } from "lucide-react";
 import Link from "next/link";
 import { EnrollUserModal } from "@/components/EnrollUserModal";
+import { BulkUploadPersonnelModal } from "@/components/BulkUploadPersonnelModal";
 import { EditPersonnelModal } from "@/components/EditPersonnelModal";
 import { DeletePersonnelModal } from "@/components/DeletePersonnelModal";
 
@@ -47,7 +48,7 @@ export default async function AdminPersonnelPage() {
     .order("full_name");
 
   const { data: roles } = await supabaseAdmin.from("roles").select("id, name");
-  const { data: properties } = await supabaseAdmin.from("properties").select("id, property_name").eq("is_active", true).order("property_name");
+  const { data: properties } = await supabaseAdmin.from("properties").select("id, property_name, property_code").eq("is_active", true).order("property_name");
 
   const propertyMap = new Map((properties ?? []).map(p => [p.id, p.property_name]));
 
@@ -136,7 +137,7 @@ export default async function AdminPersonnelPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Personnel</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {canManage && (
             <Link href="/admin/roles">
               <Button variant="outline" className="border-slate-200">
@@ -144,6 +145,7 @@ export default async function AdminPersonnelPage() {
               </Button>
             </Link>
           )}
+          {canManage && <BulkUploadPersonnelModal roles={roles || []} properties={properties || []} />}
           {canManage && <EnrollUserModal roles={roles || []} properties={properties || []} />}
         </div>
       </div>
