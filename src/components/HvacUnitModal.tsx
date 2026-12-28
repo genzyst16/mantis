@@ -54,6 +54,7 @@ export type HvacServiceStatus = "Scheduled" | "In Progress" | "Completed" | "Can
 export interface HvacPropertyOption {
   id: string;
   property_name: string;
+  property_code?: string | null;
 }
 
 export interface HvacPersonnelOption {

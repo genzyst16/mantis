@@ -48,6 +48,7 @@ import {
   type HvacUnitItem,
   type HvacUnitStatus,
 } from "./HvacUnitModal";
+import { BulkAddHvacUnitsModal } from "./BulkAddHvacUnitsModal";
 import { HvacUnitHistoryModal } from "./HvacUnitHistoryModal";
 import { LogHvacServiceModal } from "./LogHvacServiceModal";
 
@@ -288,11 +289,17 @@ export function HvacDashboardClient({
           </p>
         </div>
 
-        <HvacUnitModal
-          mode="create"
-          properties={properties}
-          defaultPropertyId={selectedPropertyId}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <BulkAddHvacUnitsModal
+            properties={properties}
+            defaultPropertyId={selectedPropertyId}
+          />
+          <HvacUnitModal
+            mode="create"
+            properties={properties}
+            defaultPropertyId={selectedPropertyId}
+          />
+        </div>
       </div>
 
       {/* Property Filter Tabs */}

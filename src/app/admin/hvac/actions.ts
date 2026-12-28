@@ -259,6 +259,163 @@ export async function updateHvacUnit(id: string, data: HvacUnitPayload) {
   return { success: true };
 }
 
+export async function bulkCreateHvacUnits(
+  items: HvacUnitPayload[],
+  options?: { skipDuplicates?: boolean }
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: "Please provide at least one HVAC unit." };
+  }
+
+  if (items.length > 500) {
+    return { error: "Maximum 500 HVAC units can be added at once." };
+  }
+
+  const normalized = items.map((item) => {
+    const intervalDays = Number(item.cleaning_interval_days || 90);
+    const lastServiceDate = item.last_service_date?.trim() || null;
+    const nextServiceDue =
+      item.next_service_due?.trim() ||
+      (lastServiceDate && Number.isInteger(intervalDays) && intervalDays >= 1
+        ? addDaysToDateString(lastServiceDate, intervalDays)
+        : null);
+
+    return {
+      property_id: (item.property_id ?? "").trim(),
+      equipment_id: item.equipment_id?.trim() || null,
+      unit_code: (item.unit_code ?? "").trim(),
+      unit_name: (item.unit_name ?? "").trim(),
+      location_room: item.location_room?.trim() || null,
+      hvac_type: (item.hvac_type ?? "Split Type").trim(),
+      brand: item.brand?.trim() || null,
+      model: item.model?.trim() || null,
+      serial_number: item.serial_number?.trim() || null,
+      cooling_capacity: item.cooling_capacity?.trim() || null,
+      refrigerant_type: item.refrigerant_type?.trim() || null,
+      install_date: item.install_date?.trim() || null,
+      warranty_expiry: item.warranty_expiry?.trim() || null,
+      cleaning_interval_days: intervalDays,
+      last_service_date: lastServiceDate,
+      next_service_due: nextServiceDue,
+      status: (item.status ?? "Operational").trim(),
+      notes: item.notes?.trim() || null,
+    };
+  });
+
+  const invalidRows: number[] = [];
+  normalized.forEach((row, index) => {
+    const typeOk = (VALID_HVAC_TYPES as readonly string[]).includes(row.hvac_type);
+    const statusOk = (VALID_UNIT_STATUSES as readonly string[]).includes(row.status);
+    const intervalOk =
+      Number.isInteger(row.cleaning_interval_days) &&
+      row.cleaning_interval_days >= 1;
+    if (
+      !row.property_id ||
+      !row.unit_code ||
+      !row.unit_name ||
+      !typeOk ||
+      !statusOk ||
+      !intervalOk
+    ) {
+      invalidRows.push(index + 1);
+    }
+  });
+
+  if (invalidRows.length > 0) {
+    const sample = invalidRows.slice(0, 5).join(", ");
+    const suffix = invalidRows.length > 5 ? ` (and ${invalidRows.length - 5} more)` : "";
+    return {
+      error: `Row(s) ${sample}${suffix} have missing or invalid fields (property, unit code, unit name, type, status, or interval).`,
+    };
+  }
+
+  const seenKeys = new Set<string>();
+  const batchDuplicates: string[] = [];
+  for (const row of normalized) {
+    const key = `${row.property_id}::${row.unit_code}`;
+    if (seenKeys.has(key)) {
+      if (!batchDuplicates.includes(row.unit_code)) {
+        batchDuplicates.push(row.unit_code);
+      }
+    } else {
+      seenKeys.add(key);
+    }
+  }
+
+  if (batchDuplicates.length > 0) {
+    const sample = batchDuplicates.slice(0, 10).join(", ");
+    const suffix =
+      batchDuplicates.length > 10 ? ` (and ${batchDuplicates.length - 10} more)` : "";
+    return {
+      error: `Duplicate HVAC unit code(s) found for the same property in submission: ${sample}${suffix}`,
+    };
+  }
+
+  const propertyIds = Array.from(new Set(normalized.map((r) => r.property_id)));
+  const supabaseAdmin = createAdminClient();
+  const { data: existingRows, error: checkError } = await supabaseAdmin
+    .from("hvac_units")
+    .select("property_id, unit_code")
+    .in("property_id", propertyIds);
+
+  if (checkError) {
+    return { error: checkError.message };
+  }
+
+  const existingKeySet = new Set(
+    (existingRows || []).map((r) => `${r.property_id}::${r.unit_code}`)
+  );
+
+  const conflicts = normalized.filter((r) =>
+    existingKeySet.has(`${r.property_id}::${r.unit_code}`)
+  );
+  const skippedCodes = conflicts.map((r) => r.unit_code);
+
+  if (conflicts.length > 0 && !options?.skipDuplicates) {
+    const sample = skippedCodes.slice(0, 10).join(", ");
+    const suffix =
+      skippedCodes.length > 10 ? ` (and ${skippedCodes.length - 10} more)` : "";
+    return {
+      error: `The following HVAC unit code(s) already exist for their property: ${sample}${suffix}`,
+    };
+  }
+
+  const rowsToInsert = normalized
+    .filter((r) => !existingKeySet.has(`${r.property_id}::${r.unit_code}`))
+    .map((r) => ({
+      ...r,
+      created_by: user.id,
+    }));
+
+  if (rowsToInsert.length === 0) {
+    return {
+      error: "All provided HVAC unit codes already exist for their selected properties.",
+    };
+  }
+
+  const { error: insertError } = await supabaseAdmin
+    .from("hvac_units")
+    .insert(rowsToInsert);
+
+  if (insertError) {
+    return { error: insertError.message };
+  }
+
+  revalidatePath("/admin/hvac");
+  return {
+    success: true,
+    insertedCount: rowsToInsert.length,
+    skippedCount: skippedCodes.length,
+    skippedCodes,
+  };
+}
+
 export async function deleteHvacUnit(id: string) {
   const supabase = await createClient();
   const {

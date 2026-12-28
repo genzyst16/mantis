@@ -29,7 +29,7 @@ export default async function AdminHvacPage() {
   ] = await Promise.all([
     supabaseAdmin
       .from("properties")
-      .select("id, property_name")
+      .select("id, property_name, property_code")
       .eq("is_active", true)
       .order("property_name"),
     supabaseAdmin
