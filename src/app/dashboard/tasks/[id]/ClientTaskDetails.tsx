@@ -72,6 +72,7 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
       await updateActionStatus(task.id, "Completed", remarks, photoUrl);
       setActiveStatus("Completed");
       setIsCompleteOpen(false);
+      router.push("/dashboard/history");
     });
   };
 

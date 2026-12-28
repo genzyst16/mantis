@@ -73,6 +73,7 @@ export default async function DashboardPage() {
     .select('id, finding_description, due_date, status, severity')
     .eq('assigned_user_id', user.id)
     .neq('status', 'Closed')
+    .neq('status', 'Completed')
     .order('due_date', { ascending: true })
     .limit(5);
 

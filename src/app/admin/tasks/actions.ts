@@ -81,6 +81,7 @@ export async function updateCorrectiveAction(taskId: string, formData: FormData)
 
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/history");
   return { success: true };
 }
 
@@ -106,6 +107,7 @@ export async function updateActionStatus(actionId: string, newStatus: string, re
 
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/history");
   return { success: true };
 }
 
