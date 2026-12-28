@@ -29,6 +29,13 @@ import {
   EquipmentTrendsCharts,
   type MetricSeries,
 } from "@/components/EquipmentTrendsCharts";
+import { EquipmentMaintenanceSection } from "@/components/EquipmentMaintenanceSection";
+import type {
+  MaintenanceLogItem,
+  MaintenanceRecordType,
+  MaintenanceStatus,
+  PersonnelOption,
+} from "@/components/MaintenanceLogModal";
 import { ReportDetailsModal } from "@/components/ReportDetailsModal";
 import { isGeneratorSetsCategory } from "@/lib/equipment";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
@@ -188,6 +195,30 @@ export default async function EquipmentHistoryPage(props: {
     correctiveActions = actionsData || [];
   }
 
+  // 4b. Fetch repairs & maintenance logs for this equipment + personnel list
+  const [{ data: maintenanceLogsData }, { data: allProfilesData }] =
+    await Promise.all([
+      supabaseAdmin
+        .from("equipment_maintenance_logs")
+        .select("*")
+        .eq("equipment_id", id)
+        .order("service_date", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, email")
+        .order("full_name"),
+    ]);
+
+  const rawProfiles = allProfilesData || [];
+  const allProfileMap = new Map(
+    rawProfiles.map((p) => [p.id, p.full_name || p.email || "Unknown"])
+  );
+  const personnelOptions: PersonnelOption[] = rawProfiles.map((p) => ({
+    id: p.id,
+    full_name: p.full_name || p.email || "Unknown",
+  }));
+
   // 5. Resolve profile display names without ambiguous FK joins
   const userIds = Array.from(
     new Set(
@@ -284,6 +315,47 @@ export default async function EquipmentHistoryPage(props: {
   ).length;
   const lastInspected =
     reports.length > 0 ? format(new Date(reports[0].created_at), "MMM d, yyyy") : "Never";
+
+  const equipmentOption = {
+    id: equipment.id,
+    equipment_code: equipment.equipment_code,
+    equipment_name: equipment.equipment_name,
+    property_id: equipment.property_id || null,
+    property_name: propertyObj?.property_name || "Unassigned",
+  };
+
+  const maintenanceLogs: MaintenanceLogItem[] = (maintenanceLogsData || []).map(
+    (l) => {
+      const internalName = l.performed_by_user_id
+        ? allProfileMap.get(l.performed_by_user_id) || null
+        : null;
+      const technicianDisplay =
+        [internalName, l.performed_by_name].filter(Boolean).join(" / ") ||
+        "Unspecified";
+
+      return {
+        id: l.id,
+        equipment_id: l.equipment_id,
+        equipment_code: equipment.equipment_code,
+        equipment_name: equipment.equipment_name,
+        property_id: equipment.property_id || null,
+        property_name: propertyObj?.property_name || "Unassigned",
+        record_type: (l.record_type || "repair") as MaintenanceRecordType,
+        title: l.title,
+        description: l.description || null,
+        parts_used: l.parts_used || null,
+        cost: l.cost !== null && l.cost !== undefined ? Number(l.cost) : null,
+        performed_by_user_id: l.performed_by_user_id || null,
+        performed_by_name: l.performed_by_name || null,
+        technician_display: technicianDisplay,
+        status: (l.status || "Completed") as MaintenanceStatus,
+        service_date: l.service_date,
+        next_due_date: l.next_due_date || null,
+        photo_url: l.photo_url || null,
+        created_at: l.created_at,
+      };
+    }
+  );
 
   return (
     <div className="space-y-6">
@@ -402,6 +474,13 @@ export default async function EquipmentHistoryPage(props: {
           </CardHeader>
         </Card>
       </div>
+
+      {/* Repairs & Maintenance Section */}
+      <EquipmentMaintenanceSection
+        equipment={equipmentOption}
+        logs={maintenanceLogs}
+        personnelOptions={personnelOptions}
+      />
 
       {/* Numeric Parameter Trends */}
       <EquipmentTrendsCharts series={metricSeries} />
