@@ -310,16 +310,28 @@ export async function deleteEquipment(id: string) {
   return { success: true };
 }
 
-export async function createTemplate(name: string, description: string, fields: any[]) {
+export async function createTemplate(
+  name: string,
+  description: string,
+  fields: any[],
+  moduleType: string = "general",
+  equipmentCategory?: string | null
+) {
   const supabase = await createClient();
   const { data: user } = await supabase.auth.getUser();
-  
+
+  const resolvedModule = moduleType || "general";
+  const resolvedCategory =
+    resolvedModule === "equipment" ? equipmentCategory?.trim() || null : null;
+
   // 1. Insert template
   const { data: template, error: tError } = await supabase
     .from("inspection_templates")
     .insert({
       template_name: name,
       description,
+      module_type: resolvedModule,
+      equipment_category: resolvedCategory,
       created_by: user.user?.id
     })
     .select()
@@ -335,14 +347,14 @@ export async function createTemplate(name: string, description: string, fields: 
     field_type: f.field_type,
     is_required: f.is_required,
     display_order: idx,
-    options_json: f.options ? f.options : null,
+    options_json: f.options && f.options.length > 0 ? f.options : null,
     validation_rules_json: f.max_length ? { max_length: f.max_length } : null
   }));
 
   const { error: fError } = await supabase.from("inspection_template_fields").insert(fieldsToInsert);
-  
+
   if (fError) return { error: fError.message };
-  
+
   revalidatePath("/admin/templates");
   return { success: true };
 }
@@ -355,18 +367,35 @@ export async function deleteTemplate(id: string) {
     .update({ is_active: false })
     .eq("id", id);
   if (error) return { error: error.message };
-  
+
   revalidatePath("/admin/templates");
   return { success: true };
 }
 
-export async function updateTemplate(id: string, name: string, description: string, fields: any[]) {
+export async function updateTemplate(
+  id: string,
+  name: string,
+  description: string,
+  fields: any[],
+  moduleType: string = "general",
+  equipmentCategory?: string | null
+) {
   const supabase = await createClient();
-  
+
+  const resolvedModule = moduleType || "general";
+  const resolvedCategory =
+    resolvedModule === "equipment" ? equipmentCategory?.trim() || null : null;
+
   // 1. Update template basic info
   const { error: tError } = await supabase
     .from("inspection_templates")
-    .update({ template_name: name, description })
+    .update({
+      template_name: name,
+      description,
+      module_type: resolvedModule,
+      equipment_category: resolvedCategory,
+      updated_at: new Date().toISOString()
+    })
     .eq("id", id);
 
   if (tError) return { error: tError.message };
@@ -382,14 +411,14 @@ export async function updateTemplate(id: string, name: string, description: stri
     field_type: f.field_type,
     is_required: f.is_required,
     display_order: idx,
-    options_json: f.options ? f.options : null,
+    options_json: f.options && f.options.length > 0 ? f.options : null,
     validation_rules_json: f.max_length ? { max_length: f.max_length } : null
   }));
 
   const { error: fError } = await supabase.from("inspection_template_fields").insert(fieldsToInsert);
-  
+
   if (fError) return { error: fError.message };
-  
+
   revalidatePath("/admin/templates");
   return { success: true };
 }
