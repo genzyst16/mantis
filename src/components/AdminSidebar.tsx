@@ -4,9 +4,14 @@ import { useState } from "react";
 import { LogOut, Menu, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminSidebarNav } from "@/components/AdminSidebarNav";
+import type { SidebarGroupConfig } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
-export function AdminSidebar() {
+export function AdminSidebar({
+  groupsConfig,
+}: {
+  groupsConfig?: SidebarGroupConfig[] | null;
+}) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
@@ -26,7 +31,7 @@ export function AdminSidebar() {
         </Button>
       </div>
       
-      <AdminSidebarNav isCollapsed={isCollapsed} />
+      <AdminSidebarNav isCollapsed={isCollapsed} groupsConfig={groupsConfig} />
 
       <div className="p-4 border-t border-slate-800">
         <form action="/auth/signout" method="post">

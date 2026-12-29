@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { AdminSidebar } from '@/components/AdminSidebar';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
@@ -12,6 +12,7 @@ import { Menu } from 'lucide-react';
 import { AdminSidebarNav } from '@/components/AdminSidebarNav';
 import Image from 'next/image';
 import { getUserPermissions } from '@/lib/permissions';
+import { normalizeSidebarConfig } from '@/lib/admin-nav';
 import { LayoutDashboard } from 'lucide-react';
 
 export default async function AdminLayout({
@@ -26,19 +27,28 @@ export default async function AdminLayout({
     redirect('/login');
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, email, roles(name)")
-    .eq("id", user.id)
-    .single();
+  const supabaseAdmin = createAdminClient();
+  const [{ data: profile }, userPerms, { data: sidebarSetting }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name, email, roles(name)")
+      .eq("id", user.id)
+      .single(),
+    getUserPermissions(supabase, user.id),
+    supabaseAdmin
+      .from("app_settings")
+      .select("value")
+      .eq("key", "admin_sidebar_groups")
+      .maybeSingle(),
+  ]);
 
-  const userPerms = await getUserPermissions(supabase, user.id);
   const hasAdminAccess = userPerms.is_super_admin || userPerms.permissions.length > 0;
+  const sidebarGroupsConfig = normalizeSidebarConfig(sidebarSetting?.value ?? null);
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex">
       {/* Sidebar Navigation */}
-      <AdminSidebar />
+      <AdminSidebar groupsConfig={sidebarGroupsConfig} />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
@@ -62,7 +72,7 @@ export default async function AdminLayout({
                           <span className="text-xl font-bold text-slate-300">Admin</span>
                         </div>
                       </div>
-                      <AdminSidebarNav />
+                      <AdminSidebarNav groupsConfig={sidebarGroupsConfig} />
                       <div className="p-4 border-t border-slate-800 shrink-0">
                         <form action="/auth/signout" method="post">
                           <Button variant="ghost" className="w-full justify-start text-slate-300 hover:text-white hover:bg-slate-800" type="submit">
