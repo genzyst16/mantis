@@ -1,6 +1,5 @@
 import { ReactNode } from "react";
-import Link from "next/link";
-import { FileText, CheckSquare, Activity, Building2 } from "lucide-react";
+import { ReportsTabNav } from "@/components/ReportsTabNav";
 
 export default function ReportsLayout({ children }: { children: ReactNode }) {
   return (
@@ -13,32 +12,7 @@ export default function ReportsLayout({ children }: { children: ReactNode }) {
       </div>
 
       <div className="border-b border-slate-200 dark:border-slate-800">
-        <nav className="-mb-px flex space-x-6 overflow-x-auto">
-          <Link
-            href="/admin/reports/inspections"
-            className="flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 pb-4 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700"
-          >
-            <FileText className="h-4 w-4" /> Inspections
-          </Link>
-          <Link
-            href="/admin/reports/tasks"
-            className="flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 pb-4 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700"
-          >
-            <CheckSquare className="h-4 w-4" /> Tasks
-          </Link>
-          <Link
-            href="/admin/reports/equipment"
-            className="flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 pb-4 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700"
-          >
-            <Activity className="h-4 w-4" /> Equipment
-          </Link>
-          <Link
-            href="/admin/reports/properties"
-            className="flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-1 pb-4 text-sm font-medium text-slate-500 hover:border-slate-300 hover:text-slate-700"
-          >
-            <Building2 className="h-4 w-4" /> Properties
-          </Link>
-        </nav>
+        <ReportsTabNav />
       </div>
 
       <div className="pt-2">
