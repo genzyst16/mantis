@@ -64,6 +64,37 @@ export interface UtilityPropertyOption {
 const selectClassName =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
 
+function formatChangePctText(pct: number | null): string {
+  if (pct === null) return "—";
+  if (pct === 0) return "0%";
+  return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
+}
+
+function renderChangePct(pct: number | null) {
+  if (pct === null) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+  if (pct > 0) {
+    return (
+      <Badge className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-medium">
+        +{pct.toFixed(1)}%
+      </Badge>
+    );
+  }
+  if (pct < 0) {
+    return (
+      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium">
+        {pct.toFixed(1)}%
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="text-muted-foreground font-medium">
+      0%
+    </Badge>
+  );
+}
+
 function AddOutletModal({
   properties,
   defaultPropertyId,
@@ -600,6 +631,7 @@ export function UtilitiesDashboardClient({
     Consumption: r.consumption,
     Multiplier: r.utility_type === "electricity" ? r.multiplier : "",
     "Actual Consumption": r.actual_consumption,
+    "% Change": formatChangePctText(r.consumption_change_pct),
     "Occupancy Rate (%)": r.occupancy_rate ?? "",
     "Recorded By": r.recorded_by_name,
     Notes: r.notes || "",
@@ -615,6 +647,7 @@ export function UtilitiesDashboardClient({
     "Used",
     "Mult.",
     "Actual",
+    "% Chg",
     "Occ. %",
     "By",
   ];
@@ -628,6 +661,7 @@ export function UtilitiesDashboardClient({
     `${r.consumption} ${r.unit}`,
     r.utility_type === "electricity" ? `×${r.multiplier}` : "—",
     `${r.actual_consumption} ${r.unit}`,
+    formatChangePctText(r.consumption_change_pct),
     r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—",
     r.recorded_by_name,
   ]);
@@ -819,6 +853,7 @@ export function UtilitiesDashboardClient({
                     <TableHead>Consumption</TableHead>
                     <TableHead>Multiplier</TableHead>
                     <TableHead>Actual Consumption</TableHead>
+                    <TableHead>% Change</TableHead>
                     <TableHead>Occupancy Rate (%)</TableHead>
                     <TableHead>Photo</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -827,7 +862,7 @@ export function UtilitiesDashboardClient({
                 <TableBody>
                   {filteredOutlets.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={12} className="text-center text-slate-500 py-8">
+                      <TableCell colSpan={13} className="text-center text-slate-500 py-8">
                         No utility outlets found for this filter. Click &ldquo;Add Outlet / Meter&rdquo; to create one.
                       </TableCell>
                     </TableRow>
@@ -948,6 +983,9 @@ export function UtilitiesDashboardClient({
                               </div>
                             )}
                           </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {renderChangePct(outlet.consumption_change_pct)}
+                          </TableCell>
                           <TableCell className="text-sm whitespace-nowrap">
                             {outlet.latest_occupancy_rate !== null
                               ? `${outlet.latest_occupancy_rate}%`
@@ -1019,6 +1057,7 @@ export function UtilitiesDashboardClient({
                     <TableHead>Consumption</TableHead>
                     <TableHead>Multiplier</TableHead>
                     <TableHead>Actual Consumption</TableHead>
+                    <TableHead>% Change</TableHead>
                     <TableHead>Occupancy Rate (%)</TableHead>
                     <TableHead>Recorded By</TableHead>
                     <TableHead>Photo</TableHead>
@@ -1028,7 +1067,7 @@ export function UtilitiesDashboardClient({
                 <TableBody>
                   {filteredReadings.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={13} className="text-center text-slate-500 py-8">
+                      <TableCell colSpan={14} className="text-center text-slate-500 py-8">
                         No utility readings logged yet for this filter.
                       </TableCell>
                     </TableRow>
@@ -1088,6 +1127,9 @@ export function UtilitiesDashboardClient({
                               })}{" "}
                               {r.unit}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {renderChangePct(r.consumption_change_pct)}
                           </TableCell>
                           <TableCell className="text-xs whitespace-nowrap">
                             {r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—"}

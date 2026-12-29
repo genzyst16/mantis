@@ -45,6 +45,7 @@ export interface UtilityReadingRecord {
   consumption: number;
   multiplier: number;
   actual_consumption: number;
+  consumption_change_pct: number | null;
   occupancy_rate: number | null;
   photo_url: string | null;
   notes: string | null;
@@ -231,6 +232,7 @@ export function UtilityOutletHistoryModal({
                   <TableHead>Consumption</TableHead>
                   <TableHead>Multiplier</TableHead>
                   <TableHead>Actual Consumption</TableHead>
+                  <TableHead>% Change</TableHead>
                   <TableHead>Occupancy (%)</TableHead>
                   <TableHead>Recorded By</TableHead>
                   <TableHead>Notes</TableHead>
@@ -241,7 +243,7 @@ export function UtilityOutletHistoryModal({
               <TableBody>
                 {readings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center text-muted-foreground py-6">
+                    <TableCell colSpan={12} className="text-center text-muted-foreground py-6">
                       No readings logged yet for this outlet.
                     </TableCell>
                   </TableRow>
@@ -280,6 +282,21 @@ export function UtilityOutletHistoryModal({
                           })}{" "}
                           {outlet.unit}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap font-medium">
+                        {r.consumption_change_pct === null ? (
+                          <span className="text-muted-foreground font-normal">—</span>
+                        ) : r.consumption_change_pct > 0 ? (
+                          <span className="text-rose-600 dark:text-rose-400">
+                            +{r.consumption_change_pct.toFixed(1)}%
+                          </span>
+                        ) : r.consumption_change_pct < 0 ? (
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {r.consumption_change_pct.toFixed(1)}%
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">0%</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs whitespace-nowrap">
                         {r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—"}

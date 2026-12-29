@@ -352,6 +352,17 @@ export default async function PropertyManagerPortalPage() {
     string,
     { outlet_name: string; utility_type: "electricity" | "water"; unit: string }
   >();
+  const readingChangePctMap = new Map<string, number | null>();
+
+  const getActualConsumption = (r: any) =>
+    Number(
+      r.actual_consumption ??
+        (Number(r.current_reading) - Number(r.previous_reading)) *
+          Number(r.multiplier ?? 1)
+    );
+
+  const calcChangePct = (current: number, previous: number): number | null =>
+    previous !== 0 ? ((current - previous) / previous) * 100 : null;
 
   const utilityOutlets: UtilityOutletSummary[] = (rawOutlets || []).map((o) => {
     const utilityType: "electricity" | "water" =
@@ -364,7 +375,19 @@ export default async function PropertyManagerPortalPage() {
     });
 
     const outletReadings = readingsByOutlet.get(o.id) || [];
+    for (let i = 0; i < outletReadings.length; i++) {
+      const currActual = getActualConsumption(outletReadings[i]);
+      const prevReading = outletReadings[i + 1];
+      readingChangePctMap.set(
+        outletReadings[i].id,
+        prevReading
+          ? calcChangePct(currActual, getActualConsumption(prevReading))
+          : null
+      );
+    }
+
     const latest = outletReadings[0] || null;
+    const latestChangePct = latest ? (readingChangePctMap.get(latest.id) ?? null) : null;
     const latestWithPhoto = outletReadings.find((r) => !!r.photo_url) || null;
     const startingReading = Number(o.starting_reading ?? 0);
     const totalConsumption = outletReadings.reduce(
@@ -416,6 +439,7 @@ export default async function PropertyManagerPortalPage() {
         : null,
       total_consumption: totalConsumption,
       total_actual_consumption: totalActualConsumption,
+      consumption_change_pct: latestChangePct,
       latest_occupancy_rate:
         latest &&
         latest.occupancy_rate !== null &&
@@ -450,6 +474,7 @@ export default async function PropertyManagerPortalPage() {
         consumption,
         multiplier,
         actual_consumption: actualConsumption,
+        consumption_change_pct: readingChangePctMap.get(r.id) ?? null,
         occupancy_rate:
           r.occupancy_rate !== null && r.occupancy_rate !== undefined
             ? Number(r.occupancy_rate)

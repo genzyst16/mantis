@@ -46,6 +46,7 @@ export interface UtilityOutletSummary {
   last_actual_consumption: number | null;
   total_consumption: number;
   total_actual_consumption: number;
+  consumption_change_pct: number | null;
   latest_occupancy_rate: number | null;
   latest_photo_url: string | null;
   reading_count: number;
