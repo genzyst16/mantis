@@ -141,6 +141,7 @@ export async function createCorrectiveAction(formData: FormData) {
 
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -265,6 +266,7 @@ export async function updateCorrectiveAction(taskId: string, formData: FormData)
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/history");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -331,6 +333,7 @@ export async function updateActionStatus(
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/history");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -380,6 +383,7 @@ export async function endorseAction(actionId: string, newAssigneeId: string) {
 
   revalidatePath("/admin/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -462,6 +466,7 @@ export async function addTaskHistoryNote(taskId: string, note: string) {
   }
 
   revalidatePath("/admin/tasks");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -591,5 +596,6 @@ export async function completeTaskWithPhotos(formData: FormData) {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/history");
   revalidatePath(`/dashboard/tasks/${taskId}`);
+  revalidatePath("/property-manager");
   return { success: true, photoUrls: publicUrls };
 }

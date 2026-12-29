@@ -1,7 +1,10 @@
+import Link from "next/link";
+import { Building2 } from "lucide-react";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { AddPropertyModal } from "@/components/AddPropertyModal";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { DeletePropertyButton } from "@/components/DeletePropertyButton";
@@ -70,9 +73,16 @@ export default async function AdminPropertiesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Properties</h2>
-        {canCreate && (
-          <AddPropertyModal />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/property-manager">
+            <Button variant="outline">
+              <Building2 className="mr-2 h-4 w-4" /> Property Manager Portal
+            </Button>
+          </Link>
+          {canCreate && (
+            <AddPropertyModal />
+          )}
+        </div>
       </div>
 
       <Card>

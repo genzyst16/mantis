@@ -205,6 +205,7 @@ export async function createJobOrder(data: {
 
   revalidatePath("/admin/job-orders");
   revalidatePath("/job-orders");
+  revalidatePath("/property-manager");
   return { success: true, id: created.id, reference_number: created.reference_number };
 }
 
@@ -350,6 +351,7 @@ export async function updateJobOrder(
 
   revalidatePath("/admin/job-orders");
   revalidatePath("/job-orders");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -429,6 +431,7 @@ export async function updateJobOrderStatus(
 
   revalidatePath("/admin/job-orders");
   revalidatePath("/job-orders");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -446,6 +449,7 @@ export async function deleteJobOrder(id: string) {
 
   revalidatePath("/admin/job-orders");
   revalidatePath("/job-orders");
+  revalidatePath("/property-manager");
   return { success: true };
 }
 
@@ -498,5 +502,6 @@ export async function addJobOrderHistoryNote(
 
   revalidatePath("/admin/job-orders");
   revalidatePath("/job-orders");
+  revalidatePath("/property-manager");
   return { success: true };
 }
