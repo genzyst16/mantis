@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Edit, Loader2 } from "lucide-react";
 import { updateEquipment } from "@/app/actions/phase4";
 import { Button } from "@/components/ui/button";
@@ -130,27 +131,45 @@ export function EditEquipmentModal({
             </select>
           </div>
 
-          {propertyId && propertyRooms.length > 0 && (
-            <div className="space-y-2">
-              <Label htmlFor={`edit-eq-room-${equipment.id}`}>
-                Installed in Room (optional)
-              </Label>
-              <select
-                id={`edit-eq-room-${equipment.id}`}
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value)}
-                className={selectClassName}
-              >
-                <option value="">Not installed in a specific room</option>
-                {propertyRooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    Room {r.room_number}
-                    {r.room_name ? ` — ${r.room_name}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label htmlFor={`edit-eq-room-${equipment.id}`}>
+              Installed in Room (optional)
+            </Label>
+            <select
+              id={`edit-eq-room-${equipment.id}`}
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              disabled={!propertyId || propertyRooms.length === 0}
+              className={selectClassName}
+            >
+              {!propertyId ? (
+                <option value="">Select a property first...</option>
+              ) : propertyRooms.length === 0 ? (
+                <option value="">No rooms added for this property</option>
+              ) : (
+                <>
+                  <option value="">Not installed in a specific room</option>
+                  {propertyRooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      Room {r.room_number}
+                      {r.room_name ? ` — ${r.room_name}` : ""}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+            {propertyId && propertyRooms.length === 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                No rooms configured yet.{" "}
+                <Link
+                  href="/admin/properties"
+                  className="text-emerald-600 hover:underline"
+                >
+                  Manage rooms in Properties
+                </Link>
+              </p>
+            )}
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor={`edit-eq-code-${equipment.id}`}>

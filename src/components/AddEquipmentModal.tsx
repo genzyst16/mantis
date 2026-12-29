@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -102,24 +103,42 @@ export function AddEquipmentModal({
               </SelectContent>
             </Select>
           </div>
-          {propertyId && propertyRooms.length > 0 && (
-            <div className="space-y-2">
-              <Label>Installed in Room (optional)</Label>
-              <select
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                <option value="">Not installed in a specific room</option>
-                {propertyRooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    Room {r.room_number}
-                    {r.room_name ? ` — ${r.room_name}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label>Installed in Room (optional)</Label>
+            <select
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              disabled={!propertyId || propertyRooms.length === 0}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {!propertyId ? (
+                <option value="">Select a property first...</option>
+              ) : propertyRooms.length === 0 ? (
+                <option value="">No rooms added for this property</option>
+              ) : (
+                <>
+                  <option value="">Not installed in a specific room</option>
+                  {propertyRooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      Room {r.room_number}
+                      {r.room_name ? ` — ${r.room_name}` : ""}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+            {propertyId && propertyRooms.length === 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                No rooms configured yet.{" "}
+                <Link
+                  href="/admin/properties"
+                  className="text-emerald-600 hover:underline"
+                >
+                  Manage rooms in Properties
+                </Link>
+              </p>
+            )}
+          </div>
           <div className="space-y-2">
             <Label>Equipment Code / Tag Number</Label>
             <Input required value={code} onChange={e => setCode(e.target.value)} placeholder="e.g. GEN-001" />

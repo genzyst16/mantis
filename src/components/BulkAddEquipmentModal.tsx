@@ -45,6 +45,7 @@ interface ManualRow {
   equipment_category: string;
   load_capacity: string;
   property_id: string;
+  room_id: string;
 }
 
 interface ParsedUploadRow {
@@ -97,6 +98,7 @@ function createEmptyManualRow(defaultPropertyId = "", defaultCategory = ""): Man
     equipment_category: defaultCategory,
     load_capacity: "",
     property_id: defaultPropertyId,
+    room_id: "",
   };
 }
 
@@ -323,6 +325,9 @@ export function BulkAddEquipmentModal({
         if (field === "equipment_category" && !isGeneratorSetsCategory(value)) {
           return { ...r, equipment_category: value, load_capacity: "" };
         }
+        if (field === "property_id") {
+          return { ...r, property_id: value, room_id: "" };
+        }
         return { ...r, [field]: value };
       })
     );
@@ -347,7 +352,9 @@ export function BulkAddEquipmentModal({
   const applyDefaultPropertyToAll = () => {
     if (!defaultPropertyId) return;
     setBanner(null);
-    setManualRows((prev) => prev.map((r) => ({ ...r, property_id: defaultPropertyId })));
+    setManualRows((prev) =>
+      prev.map((r) => ({ ...r, property_id: defaultPropertyId, room_id: "" }))
+    );
   };
 
   const applyDefaultCategoryToAll = () => {
@@ -549,6 +556,7 @@ export function BulkAddEquipmentModal({
         ? r.load_capacity.trim() || undefined
         : undefined,
       property_id: r.property_id,
+      room_id: r.room_id || null,
     }));
 
     await submitItems(payload, () => {
@@ -598,7 +606,7 @@ export function BulkAddEquipmentModal({
         <FileSpreadsheet className="mr-2 h-4 w-4" /> Bulk Add
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <DialogContent className="sm:max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>Bulk Add Equipment</DialogTitle>
         </DialogHeader>
@@ -706,6 +714,7 @@ export function BulkAddEquipmentModal({
                       <th className="px-2 py-2 text-left min-w-[130px]">Load Capacity</th>
                     )}
                     <th className="px-2 py-2 text-left min-w-[160px]">Property *</th>
+                    <th className="px-2 py-2 text-left min-w-[140px]">Room (optional)</th>
                     <th className="w-10 px-2 py-2 text-center"></th>
                   </tr>
                 </thead>
@@ -786,6 +795,39 @@ export function BulkAddEquipmentModal({
                             ))}
                           </select>
                           {rowErr && <p className="mt-0.5 text-[11px] text-red-600">{rowErr}</p>}
+                        </td>
+                        <td className="px-2 py-1.5">
+                          {(() => {
+                            const rowRooms = rooms.filter(
+                              (rm) => rm.property_id === row.property_id
+                            );
+                            return (
+                              <select
+                                value={row.room_id}
+                                onChange={(e) =>
+                                  updateManualRow(row.id, "room_id", e.target.value)
+                                }
+                                disabled={!row.property_id || rowRooms.length === 0}
+                                className={selectClassName}
+                              >
+                                {!row.property_id ? (
+                                  <option value="">Select property...</option>
+                                ) : rowRooms.length === 0 ? (
+                                  <option value="">No rooms</option>
+                                ) : (
+                                  <>
+                                    <option value="">No room</option>
+                                    {rowRooms.map((rm) => (
+                                      <option key={rm.id} value={rm.id}>
+                                        Room {rm.room_number}
+                                        {rm.room_name ? ` — ${rm.room_name}` : ""}
+                                      </option>
+                                    ))}
+                                  </>
+                                )}
+                              </select>
+                            );
+                          })()}
                         </td>
                         <td className="px-2 py-1.5 text-center">
                           <Button

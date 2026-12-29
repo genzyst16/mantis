@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { EquipmentRegistryClient } from "@/components/EquipmentRegistryClient";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
 
@@ -17,6 +17,8 @@ export default async function AdminEquipmentPage() {
   const canEdit = hasPermission(userPerms, "equipment.edit");
   const canDelete = hasPermission(userPerms, "equipment.delete");
 
+  const supabaseAdmin = createAdminClient();
+
   const [
     { data: equipmentList },
     { data: properties },
@@ -34,7 +36,7 @@ export default async function AdminEquipmentPage() {
       .select("id, property_name, property_code")
       .order("property_name"),
     supabase.from("equipment_categories").select("id, name").order("name"),
-    supabase
+    supabaseAdmin
       .from("property_rooms")
       .select("id, property_id, room_number, room_name")
       .order("room_number"),
