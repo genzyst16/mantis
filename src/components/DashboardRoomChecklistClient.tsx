@@ -30,6 +30,7 @@ import type {
   ChecklistPropertyOption,
   ChecklistRoomItem,
   RoomChecklistRecord,
+  RoomInspectionItemOption,
 } from "@/components/RoomChecklistClient";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -117,14 +118,20 @@ async function compressImage(file: File): Promise<File> {
 
 function buildInitialItems(
   room: ChecklistRoomItem,
-  existing?: RoomChecklistRecord
+  existing?: RoomChecklistRecord,
+  inspectionItems?: RoomInspectionItemOption[]
 ): ChecklistEntryItem[] {
   const existingMap = new Map<string, ChecklistEntryItem>();
   for (const item of existing?.checklist_items_json || []) {
     if (item && item.key) existingMap.set(item.key, item);
   }
 
-  const standardEntries: ChecklistEntryItem[] = STANDARD_ITEMS.map((std) => {
+  const baseItems =
+    inspectionItems && inspectionItems.length > 0
+      ? inspectionItems
+      : STANDARD_ITEMS;
+
+  const standardEntries: ChecklistEntryItem[] = baseItems.map((std) => {
     const prev = existingMap.get(std.key);
     return {
       key: std.key,
@@ -182,10 +189,12 @@ function MobileRoomCheckModal({
   room,
   checkDate,
   existing,
+  inspectionItems,
 }: {
   room: ChecklistRoomItem;
   checkDate: string;
   existing?: RoomChecklistRecord;
+  inspectionItems?: RoomInspectionItemOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -196,7 +205,7 @@ function MobileRoomCheckModal({
       : "Passed"
   );
   const [items, setItems] = useState<ChecklistEntryItem[]>(() =>
-    buildInitialItems(room, existing)
+    buildInitialItems(room, existing, inspectionItems)
   );
   const [remarks, setRemarks] = useState(existing?.remarks || "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -218,7 +227,7 @@ function MobileRoomCheckModal({
           ? existing.overall_status
           : "Passed"
       );
-      setItems(buildInitialItems(room, existing));
+      setItems(buildInitialItems(room, existing, inspectionItems));
       setRemarks(existing?.remarks || "");
       setPhotoFile(null);
       setPhotoPreview(existing?.photo_url || null);
@@ -518,11 +527,13 @@ export function DashboardRoomChecklistClient({
   rooms,
   checklists,
   history = [],
+  inspectionItems = [],
 }: {
   properties: ChecklistPropertyOption[];
   rooms: ChecklistRoomItem[];
   checklists: RoomChecklistRecord[];
   history?: RoomChecklistHistoryEntry[];
+  inspectionItems?: RoomInspectionItemOption[];
 }) {
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
@@ -866,6 +877,7 @@ export function DashboardRoomChecklistClient({
                                 room={room}
                                 checkDate={selectedDate}
                                 existing={record}
+                                inspectionItems={inspectionItems}
                               />
                             </>
                           )}

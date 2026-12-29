@@ -26,6 +26,7 @@ export default async function AdminRoomChecklistPage() {
     { data: equipmentData },
     { data: checklistsData },
     { data: historyData },
+    { data: inspectionItemsData },
     { data: profilesData },
   ] = await Promise.all([
     supabaseAdmin
@@ -54,6 +55,12 @@ export default async function AdminRoomChecklistPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(1000),
+    supabaseAdmin
+      .from("room_inspection_items")
+      .select("item_key, label")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("label", { ascending: true }),
     supabaseAdmin.from("profiles").select("id, full_name, email"),
   ]);
 
@@ -144,6 +151,11 @@ export default async function AdminRoomChecklistPage() {
     created_at: h.created_at,
   }));
 
+  const inspectionItems = (inspectionItemsData || []).map((i) => ({
+    key: i.item_key,
+    label: i.label,
+  }));
+
   const initialDate = format(new Date(), "yyyy-MM-dd");
 
   return (
@@ -152,6 +164,7 @@ export default async function AdminRoomChecklistPage() {
       rooms={rooms}
       checklists={checklists}
       history={history}
+      inspectionItems={inspectionItems}
       initialDate={initialDate}
     />
   );

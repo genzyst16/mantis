@@ -110,7 +110,12 @@ export interface RoomChecklistRecord {
   resolution_notes: string | null;
 }
 
-const STANDARD_ITEMS = [
+export interface RoomInspectionItemOption {
+  key: string;
+  label: string;
+}
+
+const STANDARD_ITEMS: RoomInspectionItemOption[] = [
   { key: "lighting_electrical", label: "Lighting & Electrical" },
   { key: "hvac_ac", label: "Air Conditioning / HVAC" },
   { key: "plumbing_water", label: "Plumbing & Water Pressure" },
@@ -180,7 +185,8 @@ async function compressImage(file: File): Promise<File> {
 
 function buildDefaultItems(
   room: ChecklistRoomItem,
-  existing?: RoomChecklistRecord
+  existing?: RoomChecklistRecord,
+  inspectionItems?: RoomInspectionItemOption[]
 ): ChecklistEntryItem[] {
   const existingMap = new Map<string, ChecklistEntryItem>();
   if (existing && Array.isArray(existing.checklist_items_json)) {
@@ -189,7 +195,12 @@ function buildDefaultItems(
     }
   }
 
-  const standard: ChecklistEntryItem[] = STANDARD_ITEMS.map((s) => {
+  const baseItems =
+    inspectionItems && inspectionItems.length > 0
+      ? inspectionItems
+      : STANDARD_ITEMS;
+
+  const standard: ChecklistEntryItem[] = baseItems.map((s) => {
     const prev = existingMap.get(s.key);
     return {
       key: s.key,
@@ -240,10 +251,12 @@ function RoomCheckModal({
   room,
   checkDate,
   existing,
+  inspectionItems,
 }: {
   room: ChecklistRoomItem;
   checkDate: string;
   existing?: RoomChecklistRecord;
+  inspectionItems?: RoomInspectionItemOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -258,7 +271,7 @@ function RoomCheckModal({
       : "Passed"
   );
   const [items, setItems] = useState<ChecklistEntryItem[]>(() =>
-    buildDefaultItems(room, existing)
+    buildDefaultItems(room, existing, inspectionItems)
   );
   const [remarks, setRemarks] = useState(existing?.remarks || "");
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(
@@ -289,7 +302,7 @@ function RoomCheckModal({
           ? existing.overall_status
           : "Passed"
       );
-      setItems(buildDefaultItems(room, existing));
+      setItems(buildDefaultItems(room, existing, inspectionItems));
       setRemarks(existing?.remarks || "");
       setExistingPhotoUrl(existing?.photo_url || null);
       setRemovePhoto(false);
@@ -601,12 +614,14 @@ export function RoomChecklistClient({
   rooms,
   checklists,
   history = [],
+  inspectionItems = [],
   initialDate,
 }: {
   properties: ChecklistPropertyOption[];
   rooms: ChecklistRoomItem[];
   checklists: RoomChecklistRecord[];
   history?: RoomChecklistHistoryEntry[];
+  inspectionItems?: RoomInspectionItemOption[];
   initialDate: string;
 }) {
   const [selectedDate, setSelectedDate] = useState(initialDate);
@@ -1079,6 +1094,7 @@ export function RoomChecklistClient({
                                     room={room}
                                     checkDate={selectedDate}
                                     existing={record}
+                                    inspectionItems={inspectionItems}
                                   />
                                   {(!record || record.was_used) && (
                                     <Button

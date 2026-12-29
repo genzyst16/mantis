@@ -52,6 +52,7 @@ export default async function DashboardRoomChecklistPage() {
     { data: equipmentData },
     { data: checklistsData },
     { data: historyData },
+    { data: inspectionItemsData },
     { data: profilesData },
   ] = await Promise.all([
     supabaseAdmin
@@ -83,6 +84,12 @@ export default async function DashboardRoomChecklistPage() {
       .in("property_id", taggedPropertyIds)
       .order("created_at", { ascending: false })
       .limit(1000),
+    supabaseAdmin
+      .from("room_inspection_items")
+      .select("item_key, label")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("label", { ascending: true }),
     supabaseAdmin.from("profiles").select("id, full_name, email"),
   ]);
 
@@ -168,12 +175,18 @@ export default async function DashboardRoomChecklistPage() {
       created_at: h.created_at,
     }));
 
+  const inspectionItems = (inspectionItemsData || []).map((i) => ({
+    key: i.item_key,
+    label: i.label,
+  }));
+
   return (
     <DashboardRoomChecklistClient
       properties={properties}
       rooms={rooms}
       checklists={checklists}
       history={history}
+      inspectionItems={inspectionItems}
     />
   );
 }
