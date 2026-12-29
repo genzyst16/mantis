@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileDown } from "lucide-react";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import { useReportMetadata } from "@/components/ReportMetadataContext";
 
 interface ExportButtonsProps {
@@ -90,8 +90,7 @@ export function ExportButtons({
 
     doc.setTextColor(0);
 
-    // @ts-ignore - jspdf-autotable extends jsPDF but types can be tricky
-    doc.autoTable({
+    autoTable(doc, {
       head: [pdfColumns],
       body: pdfRows.map((r) => r.map((v) => String(v ?? ""))),
       startY,

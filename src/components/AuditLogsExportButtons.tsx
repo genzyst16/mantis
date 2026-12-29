@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileText, FileSpreadsheet } from "lucide-react";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 
 export function AuditLogsExportButtons({ logs }: { logs: any[] }) {
   const formatDataForExport = () => {
@@ -52,8 +52,7 @@ export function AuditLogsExportButtons({ logs }: { logs: any[] }) {
       log["New Values"].substring(0, 50) + (log["New Values"].length > 50 ? "..." : "")
     ]);
 
-    // @ts-ignore - jspdf-autotable extends jsPDF but types might complain
-    doc.autoTable({
+    autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
       startY: 35,
