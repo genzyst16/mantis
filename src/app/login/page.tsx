@@ -49,7 +49,7 @@ export default function LoginPage() {
 
   return (
     <div
-      className="relative flex min-h-screen items-center justify-center bg-cover bg-center bg-no-repeat p-4"
+      className="relative flex min-h-screen items-center justify-center md:justify-end bg-cover bg-center bg-no-repeat p-4 md:pr-12 lg:pr-20"
       style={{ backgroundImage: "url('/login-bg.jpg')" }}
     >
       <div className="absolute inset-0 bg-slate-950/25" aria-hidden="true" />

@@ -23,6 +23,7 @@ export default async function AdminProjectsPage() {
     { data: rawUpdates },
     { data: rawProperties },
     { data: rawProfiles },
+    { data: rawProjectCategories },
   ] = await Promise.all([
     supabaseAdmin
       .from("projects")
@@ -47,6 +48,11 @@ export default async function AdminProjectsPage() {
       .from("profiles")
       .select("id, full_name, email")
       .order("full_name", { ascending: true }),
+    supabaseAdmin
+      .from("project_categories")
+      .select("name")
+      .eq("is_active", true)
+      .order("name", { ascending: true }),
   ]);
 
   const propertyMap = new Map(
@@ -134,6 +140,7 @@ export default async function AdminProjectsPage() {
         id: p.id,
         label: p.full_name || p.email || "Unknown",
       }))}
+      categories={(rawProjectCategories || []).map((c) => c.name)}
     />
   );
 }

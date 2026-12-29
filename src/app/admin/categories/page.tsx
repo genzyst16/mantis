@@ -21,6 +21,7 @@ import {
   EditEquipmentCategoryModal,
 } from "@/components/EquipmentCategoryActions";
 import { JobOrderCategoriesSection } from "@/components/JobOrderCategoriesSection";
+import { ProjectCategoriesSection } from "@/components/ProjectCategoriesSection";
 import { RoomInspectionItemsSection } from "@/components/RoomInspectionItemsSection";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function AdminCategoriesPage() {
   const [
     { data: categories },
     { data: jobOrderCategories },
+    { data: projectCategories },
     { data: roomInspectionItems },
   ] = await Promise.all([
     supabase
@@ -40,6 +42,10 @@ export default async function AdminCategoriesPage() {
       .order("name", { ascending: true }),
     supabaseAdmin
       .from("job_order_categories")
+      .select("*")
+      .order("name", { ascending: true }),
+    supabaseAdmin
+      .from("project_categories")
       .select("*")
       .order("name", { ascending: true }),
     supabaseAdmin
@@ -56,8 +62,8 @@ export default async function AdminCategoriesPage() {
           Categories
         </h2>
         <p className="text-sm text-slate-500 mt-1">
-          Manage equipment categories, job order request categories, and room
-          inspection checklist items.
+          Manage equipment categories, job order request categories, project
+          categories, and room inspection checklist items.
         </p>
       </div>
 
@@ -65,6 +71,7 @@ export default async function AdminCategoriesPage() {
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="equipment">Equipment Categories</TabsTrigger>
           <TabsTrigger value="job-orders">Job Order Categories</TabsTrigger>
+          <TabsTrigger value="projects">Project Categories</TabsTrigger>
           <TabsTrigger value="inspection-items">
             Inspection Items Setup
           </TabsTrigger>
@@ -128,6 +135,10 @@ export default async function AdminCategoriesPage() {
 
         <TabsContent value="job-orders" className="m-0">
           <JobOrderCategoriesSection categories={jobOrderCategories || []} />
+        </TabsContent>
+
+        <TabsContent value="projects" className="m-0">
+          <ProjectCategoriesSection categories={projectCategories || []} />
         </TabsContent>
 
         <TabsContent value="inspection-items" className="m-0">

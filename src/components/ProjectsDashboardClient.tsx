@@ -178,18 +178,21 @@ function isProjectOverdue(p: ProjectSummary, todayStr: string): boolean {
 function CreateProjectModal({
   properties,
   personnel,
+  categories,
   defaultPropertyId,
 }: {
   properties: ProjectOption[];
   personnel: ProjectOption[];
+  categories: string[];
   defaultPropertyId: string;
 }) {
+  const defaultCategory = categories[0] || "Renovation";
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
   const [propertyId, setPropertyId] = useState("");
-  const [category, setCategory] = useState<string>("Renovation");
+  const [category, setCategory] = useState<string>(defaultCategory);
   const [priority, setPriority] =
     useState<(typeof PROJECT_PRIORITIES)[number]>("Medium");
   const [status, setStatus] =
@@ -206,7 +209,7 @@ function CreateProjectModal({
       setProjectName("");
       setDescription("");
       setPropertyId(defaultPropertyId !== "all" ? defaultPropertyId : "");
-      setCategory("Renovation");
+      setCategory(defaultCategory);
       setPriority("Medium");
       setStatus("Planning");
       setManagerId("");
@@ -290,7 +293,7 @@ function CreateProjectModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className={selectClassName}
               >
-                {PROJECT_CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -432,13 +435,22 @@ function EditProjectModal({
   project,
   properties,
   personnel,
+  categories,
   hasMilestones,
 }: {
   project: ProjectSummary;
   properties: ProjectOption[];
   personnel: ProjectOption[];
+  categories: string[];
   hasMilestones: boolean;
 }) {
+  const categoryOptions = useMemo(
+    () =>
+      categories.includes(project.category)
+        ? categories
+        : [project.category, ...categories],
+    [categories, project.category]
+  );
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [projectName, setProjectName] = useState(project.project_name);
@@ -552,7 +564,7 @@ function EditProjectModal({
                 onChange={(e) => setCategory(e.target.value)}
                 className={selectClassName}
               >
-                {PROJECT_CATEGORIES.map((c) => (
+                {categoryOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -1044,13 +1056,29 @@ export function ProjectsDashboardClient({
   updatesByProject,
   properties,
   personnel,
+  categories,
 }: {
   projects: ProjectSummary[];
   milestonesByProject: Record<string, ProjectMilestoneItem[]>;
   updatesByProject: Record<string, ProjectUpdateEntry[]>;
   properties: ProjectOption[];
   personnel: ProjectOption[];
+  categories?: string[];
 }) {
+  const categoryOptions = useMemo(
+    () =>
+      categories && categories.length > 0
+        ? categories
+        : [...PROJECT_CATEGORIES],
+    [categories]
+  );
+  const filterCategoryOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([...categoryOptions, ...projects.map((p) => p.category)])
+      ).sort((a, b) => a.localeCompare(b)),
+    [categoryOptions, projects]
+  );
   const [selectedPropertyId, setSelectedPropertyId] = useState("all");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -1164,6 +1192,7 @@ export function ProjectsDashboardClient({
         <CreateProjectModal
           properties={properties}
           personnel={personnel}
+          categories={categoryOptions}
           defaultPropertyId={selectedPropertyId}
         />
       </div>
@@ -1283,7 +1312,7 @@ export function ProjectsDashboardClient({
           className={selectClassName}
         >
           <option value="all">All Categories</option>
-          {PROJECT_CATEGORIES.map((c) => (
+          {filterCategoryOptions.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
@@ -1452,6 +1481,7 @@ export function ProjectsDashboardClient({
                             project={project}
                             properties={properties}
                             personnel={personnel}
+                            categories={categoryOptions}
                             hasMilestones={milestones.length > 0}
                           />
                           <DeleteProjectButton project={project} />
