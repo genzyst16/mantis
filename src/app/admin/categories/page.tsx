@@ -15,6 +15,10 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { AddCategoryModal } from "@/components/AddCategoryModal";
+import {
+  DeleteEquipmentCategoryButton,
+  EditEquipmentCategoryModal,
+} from "@/components/EquipmentCategoryActions";
 import { JobOrderCategoriesSection } from "@/components/JobOrderCategoriesSection";
 
 export const dynamic = "force-dynamic";
@@ -57,13 +61,14 @@ export default async function AdminCategoriesPage() {
                 <TableHead>Category Name</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Date Added</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(!categories || categories.length === 0) && (
                 <TableRow>
                   <TableCell
-                    colSpan={3}
+                    colSpan={4}
                     className="text-center text-slate-500 py-6"
                   >
                     No categories found. Run the SQL migration to insert defaults.
@@ -78,6 +83,12 @@ export default async function AdminCategoriesPage() {
                   </TableCell>
                   <TableCell className="text-sm text-slate-400">
                     {new Date(cat.created_at).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <EditEquipmentCategoryModal category={cat} />
+                      <DeleteEquipmentCategoryButton category={cat} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

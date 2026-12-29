@@ -17,6 +17,60 @@ export async function addCategory(name: string, description: string) {
   return { success: true };
 }
 
+export async function updateCategory(
+  id: string,
+  data: { name: string; description?: string }
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const trimmedName = (data.name ?? "").trim();
+  if (!trimmedName) return { error: "Category name is required." };
+
+  const supabaseAdmin = createAdminClient();
+  const { error } = await supabaseAdmin
+    .from("equipment_categories")
+    .update({
+      name: trimmedName,
+      description: data.description?.trim() || null,
+    })
+    .eq("id", id);
+
+  if (error) {
+    if (error.code === "23505") {
+      return { error: `Category "${trimmedName}" already exists.` };
+    }
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/equipment");
+  return { success: true };
+}
+
+export async function deleteCategory(id: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const supabaseAdmin = createAdminClient();
+  const { error } = await supabaseAdmin
+    .from("equipment_categories")
+    .delete()
+    .eq("id", id);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/equipment");
+  return { success: true };
+}
+
 export async function addJobOrderCategory(name: string, description: string) {
   const supabase = await createClient();
   const {
