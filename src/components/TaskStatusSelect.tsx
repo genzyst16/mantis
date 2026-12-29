@@ -115,7 +115,13 @@ export function TaskStatusSelect({
       </Select>
 
       {/* ENDORSE DIALOG */}
-      <Dialog open={isEndorseOpen} onOpenChange={setIsEndorseOpen}>
+      <Dialog
+        open={isEndorseOpen}
+        onOpenChange={(open) => {
+          setIsEndorseOpen(open);
+          if (!open) setSelectedAssignee("");
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Endorse Task</DialogTitle>
@@ -144,7 +150,13 @@ export function TaskStatusSelect({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEndorseOpen(false)}>Cancel</Button>
-            <Button onClick={submitEndorse} className="bg-emerald-600 hover:bg-emerald-700">Confirm Endorsement</Button>
+            <Button
+              onClick={submitEndorse}
+              className="bg-emerald-600 hover:bg-emerald-700"
+              disabled={!selectedAssignee || isPending}
+            >
+              Confirm Endorsement
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

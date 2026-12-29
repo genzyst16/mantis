@@ -76,9 +76,36 @@ export default async function AdminUtilitiesPage() {
     const latestWithPhoto = outletReadings.find((r) => !!r.photo_url) || null;
     const startingReading = Number(o.starting_reading ?? 0);
     const totalConsumption = outletReadings.reduce(
-      (sum, r) => sum + Number(r.consumption ?? Number(r.current_reading) - Number(r.previous_reading)),
+      (sum, r) =>
+        sum +
+        Number(
+          r.consumption ?? Number(r.current_reading) - Number(r.previous_reading)
+        ),
       0
     );
+    const totalActualConsumption = outletReadings.reduce(
+      (sum, r) =>
+        sum +
+        Number(
+          r.actual_consumption ??
+            (Number(r.current_reading) - Number(r.previous_reading)) *
+              Number(r.multiplier ?? 1)
+        ),
+      0
+    );
+    const lastConsumption = latest
+      ? Number(
+          latest.consumption ??
+            Number(latest.current_reading) - Number(latest.previous_reading)
+        )
+      : null;
+    const lastActualConsumption = latest
+      ? Number(
+          latest.actual_consumption ??
+            (Number(latest.current_reading) - Number(latest.previous_reading)) *
+              Number(latest.multiplier ?? 1)
+        )
+      : null;
 
     return {
       id: o.id,
@@ -90,13 +117,19 @@ export default async function AdminUtilitiesPage() {
       unit,
       reading_frequency: o.reading_frequency === "weekly" ? "weekly" : "daily",
       starting_reading: startingReading,
+      is_three_phase: Boolean(o.is_three_phase),
+      multiplier: Number(o.multiplier ?? 1),
       is_active: Boolean(o.is_active),
       latest_reading: latest ? Number(latest.current_reading) : null,
       latest_recorded_at: latest ? latest.recorded_at : null,
-      last_consumption: latest
-        ? Number(latest.consumption ?? Number(latest.current_reading) - Number(latest.previous_reading))
-        : null,
+      last_consumption: lastConsumption,
+      last_actual_consumption: lastActualConsumption,
       total_consumption: totalConsumption,
+      total_actual_consumption: totalActualConsumption,
+      latest_occupancy_rate:
+        latest && latest.occupancy_rate !== null && latest.occupancy_rate !== undefined
+          ? Number(latest.occupancy_rate)
+          : null,
       latest_photo_url: latestWithPhoto?.photo_url || null,
       reading_count: outletReadings.length,
     };
@@ -115,6 +148,11 @@ export default async function AdminUtilitiesPage() {
     const meta = outletMetaMap.get(r.outlet_id);
     const prev = Number(r.previous_reading ?? 0);
     const curr = Number(r.current_reading ?? 0);
+    const multiplier = Number(r.multiplier ?? 1);
+    const consumption = Number(r.consumption ?? curr - prev);
+    const actualConsumption = Number(
+      r.actual_consumption ?? consumption * multiplier
+    );
     return {
       id: r.id,
       outlet_id: r.outlet_id,
@@ -125,7 +163,13 @@ export default async function AdminUtilitiesPage() {
       unit: meta?.unit || "kWh",
       previous_reading: prev,
       current_reading: curr,
-      consumption: Number(r.consumption ?? curr - prev),
+      consumption,
+      multiplier,
+      actual_consumption: actualConsumption,
+      occupancy_rate:
+        r.occupancy_rate !== null && r.occupancy_rate !== undefined
+          ? Number(r.occupancy_rate)
+          : null,
       photo_url: r.photo_url || null,
       notes: r.notes || null,
       recorded_by_name: r.recorded_by

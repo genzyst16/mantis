@@ -45,6 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BulkAddUtilityOutletsModal } from "./BulkAddUtilityOutletsModal";
 import {
   LogUtilityReadingModal,
   type UtilityOutletSummary,
@@ -79,6 +80,8 @@ function AddOutletModal({
   const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
   const [startingReading, setStartingReading] = useState("0");
   const [unit, setUnit] = useState("kWh");
+  const [isThreePhase, setIsThreePhase] = useState(false);
+  const [multiplier, setMultiplier] = useState("1");
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -92,18 +95,31 @@ function AddOutletModal({
       setFrequency("daily");
       setStartingReading("0");
       setUnit("kWh");
+      setIsThreePhase(false);
+      setMultiplier("1");
     }
   };
 
   const handleUtilityTypeChange = (next: "electricity" | "water") => {
     setUtilityType(next);
     setUnit(next === "electricity" ? "kWh" : "m³");
+    if (next === "water") {
+      setIsThreePhase(false);
+      setMultiplier("1");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!propertyId) {
       alert("Please select a property.");
+      return;
+    }
+
+    const effectiveIsThreePhase = utilityType === "electricity" && isThreePhase;
+    const parsedMultiplier = effectiveIsThreePhase ? Number(multiplier) : 1;
+    if (effectiveIsThreePhase && (!Number.isFinite(parsedMultiplier) || parsedMultiplier <= 0)) {
+      alert("Multiplier must be a positive number greater than 0.");
       return;
     }
 
@@ -116,6 +132,8 @@ function AddOutletModal({
       unit: unit || (utilityType === "electricity" ? "kWh" : "m³"),
       reading_frequency: frequency,
       starting_reading: Number(startingReading || 0),
+      is_three_phase: effectiveIsThreePhase,
+      multiplier: parsedMultiplier,
     });
     setIsSubmitting(false);
 
@@ -235,6 +253,42 @@ function AddOutletModal({
             </div>
           </div>
 
+          {utilityType === "electricity" && (
+            <div className="rounded-md border bg-muted/30 p-3 space-y-2.5">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isThreePhase}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIsThreePhase(checked);
+                    if (!checked) setMultiplier("1");
+                  }}
+                  className="h-4 w-4 rounded border-input accent-emerald-600"
+                />
+                3-Phase Electric Meter (use multiplier)
+              </label>
+
+              {isThreePhase && (
+                <div className="space-y-1.5">
+                  <Label>Multiplier *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={multiplier}
+                    onChange={(e) => setMultiplier(e.target.value)}
+                    placeholder="e.g. 40"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Actual Consumption = Raw Consumption × Multiplier
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
@@ -262,6 +316,8 @@ function EditOutletModal({ outlet }: { outlet: UtilityOutletSummary }) {
   const [frequency, setFrequency] = useState<"daily" | "weekly">(outlet.reading_frequency);
   const [startingReading, setStartingReading] = useState(String(outlet.starting_reading));
   const [unit, setUnit] = useState(outlet.unit);
+  const [isThreePhase, setIsThreePhase] = useState(outlet.is_three_phase);
+  const [multiplier, setMultiplier] = useState(String(outlet.multiplier || 1));
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -271,11 +327,24 @@ function EditOutletModal({ outlet }: { outlet: UtilityOutletSummary }) {
       setFrequency(outlet.reading_frequency);
       setStartingReading(String(outlet.starting_reading));
       setUnit(outlet.unit);
+      setIsThreePhase(outlet.is_three_phase);
+      setMultiplier(String(outlet.multiplier || 1));
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const effectiveIsThreePhase =
+      outlet.utility_type === "electricity" && isThreePhase;
+    const parsedMultiplier = effectiveIsThreePhase ? Number(multiplier) : 1;
+    if (
+      effectiveIsThreePhase &&
+      (!Number.isFinite(parsedMultiplier) || parsedMultiplier <= 0)
+    ) {
+      alert("Multiplier must be a positive number greater than 0.");
+      return;
+    }
+
     setIsSubmitting(true);
     const res = await updateUtilityOutlet(outlet.id, {
       outlet_name: outletName,
@@ -283,6 +352,8 @@ function EditOutletModal({ outlet }: { outlet: UtilityOutletSummary }) {
       reading_frequency: frequency,
       starting_reading: Number(startingReading || 0),
       unit,
+      is_three_phase: effectiveIsThreePhase,
+      multiplier: parsedMultiplier,
     });
     setIsSubmitting(false);
 
@@ -361,6 +432,42 @@ function EditOutletModal({ outlet }: { outlet: UtilityOutletSummary }) {
               <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
             </div>
           </div>
+
+          {outlet.utility_type === "electricity" && (
+            <div className="rounded-md border bg-muted/30 p-3 space-y-2.5">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isThreePhase}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIsThreePhase(checked);
+                    if (!checked) setMultiplier("1");
+                  }}
+                  className="h-4 w-4 rounded border-input accent-emerald-600"
+                />
+                3-Phase Electric Meter (use multiplier)
+              </label>
+
+              {isThreePhase && (
+                <div className="space-y-1.5">
+                  <Label>Multiplier *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={multiplier}
+                    onChange={(e) => setMultiplier(e.target.value)}
+                    placeholder="e.g. 40"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Actual Consumption = Raw Consumption × Multiplier
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
@@ -463,9 +570,9 @@ export function UtilitiesDashboardClient({
 
     for (const o of filteredOutlets) {
       if (o.utility_type === "electricity") {
-        totalElectricity += o.total_consumption;
+        totalElectricity += o.total_actual_consumption;
       } else {
-        totalWater += o.total_consumption;
+        totalWater += o.total_actual_consumption;
       }
     }
 
@@ -491,11 +598,26 @@ export function UtilitiesDashboardClient({
     "Previous Reading": r.previous_reading,
     "Current Reading": r.current_reading,
     Consumption: r.consumption,
+    Multiplier: r.utility_type === "electricity" ? r.multiplier : "",
+    "Actual Consumption": r.actual_consumption,
+    "Occupancy Rate (%)": r.occupancy_rate ?? "",
     "Recorded By": r.recorded_by_name,
     Notes: r.notes || "",
   }));
 
-  const pdfColumns = ["Timestamp", "Property", "Outlet", "Type", "Prev", "Current", "Used", "By"];
+  const pdfColumns = [
+    "Timestamp",
+    "Property",
+    "Outlet",
+    "Type",
+    "Prev",
+    "Current",
+    "Used",
+    "Mult.",
+    "Actual",
+    "Occ. %",
+    "By",
+  ];
   const pdfRows = filteredReadings.map((r) => [
     format(new Date(r.recorded_at), "MMM d, yyyy HH:mm"),
     r.property_name,
@@ -504,6 +626,9 @@ export function UtilitiesDashboardClient({
     r.previous_reading,
     r.current_reading,
     `${r.consumption} ${r.unit}`,
+    r.utility_type === "electricity" ? `×${r.multiplier}` : "—",
+    `${r.actual_consumption} ${r.unit}`,
+    r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—",
     r.recorded_by_name,
   ]);
 
@@ -520,10 +645,16 @@ export function UtilitiesDashboardClient({
           </p>
         </div>
 
-        <AddOutletModal
-          properties={properties}
-          defaultPropertyId={selectedPropertyId}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <BulkAddUtilityOutletsModal
+            properties={properties}
+            defaultPropertyId={selectedPropertyId}
+          />
+          <AddOutletModal
+            properties={properties}
+            defaultPropertyId={selectedPropertyId}
+          />
+        </div>
       </div>
 
       {/* Property Filter Tabs */}
@@ -686,6 +817,9 @@ export function UtilitiesDashboardClient({
                     <TableHead>Starting</TableHead>
                     <TableHead>Latest Reading</TableHead>
                     <TableHead>Consumption</TableHead>
+                    <TableHead>Multiplier</TableHead>
+                    <TableHead>Actual Consumption</TableHead>
+                    <TableHead>Occupancy Rate (%)</TableHead>
                     <TableHead>Photo</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -693,7 +827,7 @@ export function UtilitiesDashboardClient({
                 <TableBody>
                   {filteredOutlets.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center text-slate-500 py-8">
+                      <TableCell colSpan={12} className="text-center text-slate-500 py-8">
                         No utility outlets found for this filter. Click &ldquo;Add Outlet / Meter&rdquo; to create one.
                       </TableCell>
                     </TableRow>
@@ -765,7 +899,7 @@ export function UtilitiesDashboardClient({
                             )}
                           </TableCell>
                           <TableCell>
-                            <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                            <div className="text-sm font-medium">
                               {outlet.total_consumption.toLocaleString(undefined, {
                                 maximumFractionDigits: 2,
                               })}{" "}
@@ -780,6 +914,44 @@ export function UtilitiesDashboardClient({
                                 {outlet.unit}
                               </div>
                             )}
+                          </TableCell>
+                          <TableCell>
+                            {isElectricity ? (
+                              <div className="flex flex-col items-start gap-0.5">
+                                <span className="text-sm font-medium whitespace-nowrap">
+                                  {outlet.is_three_phase ? `×${outlet.multiplier}` : "1×"}
+                                </span>
+                                {outlet.is_three_phase && (
+                                  <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300 text-[10px] px-1.5 py-0">
+                                    3-Phase
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                              {outlet.total_actual_consumption.toLocaleString(undefined, {
+                                maximumFractionDigits: 2,
+                              })}{" "}
+                              {outlet.unit}
+                            </div>
+                            {outlet.last_actual_consumption !== null && (
+                              <div className="text-[11px] text-muted-foreground">
+                                Last: {outlet.last_actual_consumption >= 0 ? "+" : ""}
+                                {outlet.last_actual_consumption.toLocaleString(undefined, {
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                {outlet.unit}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-sm whitespace-nowrap">
+                            {outlet.latest_occupancy_rate !== null
+                              ? `${outlet.latest_occupancy_rate}%`
+                              : "—"}
                           </TableCell>
                           <TableCell>
                             {outlet.latest_photo_url ? (
@@ -845,6 +1017,9 @@ export function UtilitiesDashboardClient({
                     <TableHead>Previous</TableHead>
                     <TableHead>Current</TableHead>
                     <TableHead>Consumption</TableHead>
+                    <TableHead>Multiplier</TableHead>
+                    <TableHead>Actual Consumption</TableHead>
+                    <TableHead>Occupancy Rate (%)</TableHead>
                     <TableHead>Recorded By</TableHead>
                     <TableHead>Photo</TableHead>
                     <TableHead>Notes</TableHead>
@@ -853,7 +1028,7 @@ export function UtilitiesDashboardClient({
                 <TableBody>
                   {filteredReadings.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="text-center text-slate-500 py-8">
+                      <TableCell colSpan={13} className="text-center text-slate-500 py-8">
                         No utility readings logged yet for this filter.
                       </TableCell>
                     </TableRow>
@@ -888,21 +1063,34 @@ export function UtilitiesDashboardClient({
                               maximumFractionDigits: 2,
                             })}
                           </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">
+                            {r.consumption >= 0 ? "+" : ""}
+                            {r.consumption.toLocaleString(undefined, {
+                              maximumFractionDigits: 2,
+                            })}{" "}
+                            {r.unit}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                            {isElectricity ? `×${r.multiplier}` : "—"}
+                          </TableCell>
                           <TableCell>
                             <Badge
-                              variant={r.consumption < 0 ? "destructive" : "outline"}
+                              variant={r.actual_consumption < 0 ? "destructive" : "outline"}
                               className={
-                                r.consumption >= 0
+                                r.actual_consumption >= 0
                                   ? "border-emerald-200 text-emerald-700 dark:text-emerald-300"
                                   : undefined
                               }
                             >
-                              {r.consumption >= 0 ? "+" : ""}
-                              {r.consumption.toLocaleString(undefined, {
+                              {r.actual_consumption >= 0 ? "+" : ""}
+                              {r.actual_consumption.toLocaleString(undefined, {
                                 maximumFractionDigits: 2,
                               })}{" "}
                               {r.unit}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs whitespace-nowrap">
+                            {r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—"}
                           </TableCell>
                           <TableCell className="text-xs">{r.recorded_by_name}</TableCell>
                           <TableCell>

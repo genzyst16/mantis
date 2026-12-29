@@ -77,6 +77,7 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
   };
 
   const allowedStatuses = ["On-going", "Paused", "Pending", "Endorsed", "Completed"];
+  const endorseOptions = personnel.filter((p) => p.id !== currentUserId);
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
@@ -159,7 +160,13 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
       </Card>
 
       {/* Endorse Modal */}
-      <Dialog open={isEndorseOpen} onOpenChange={setIsEndorseOpen}>
+      <Dialog
+        open={isEndorseOpen}
+        onOpenChange={(open) => {
+          setIsEndorseOpen(open);
+          if (!open) setSelectedAssignee("");
+        }}
+      >
         <DialogContent className="w-[90vw] rounded-2xl max-w-md">
           <DialogHeader>
             <DialogTitle>Endorse Task</DialogTitle>
@@ -168,12 +175,23 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
             <p className="text-sm text-slate-500">Reassign this task to another personnel member if you cannot complete it.</p>
             <Select value={selectedAssignee} onValueChange={(val) => val && setSelectedAssignee(val)}>
               <SelectTrigger className="h-12">
-                <SelectValue placeholder="Select personnel..." />
+                <SelectValue placeholder="Select personnel...">
+                  {(val: string | null) => {
+                    if (!val) return "Select personnel...";
+                    const p = endorseOptions.find((user) => user.id === val);
+                    return p ? (p.full_name || p.email || "Unknown") : "Select personnel...";
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {personnel.map(p => (
-                  <SelectItem key={p.id} value={p.id} className="py-3">{p.full_name}</SelectItem>
-                ))}
+                {endorseOptions.map((p) => {
+                  const name = p.full_name || p.email || "Unknown";
+                  return (
+                    <SelectItem key={p.id} value={p.id} label={name} className="py-3">
+                      {name}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

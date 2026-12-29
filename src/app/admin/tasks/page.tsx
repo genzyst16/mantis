@@ -48,7 +48,8 @@ export default async function AdminTasksPage() {
   
   const { data: personnel, error: personnelError } = await supabaseAdmin
     .from("profiles")
-    .select("id, full_name, email");
+    .select("id, full_name, email")
+    .order("full_name", { ascending: true });
     
   if (personnelError) {
     console.error("Error fetching personnel with Admin Client:", personnelError);

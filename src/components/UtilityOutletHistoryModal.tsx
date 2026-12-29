@@ -43,6 +43,9 @@ export interface UtilityReadingRecord {
   previous_reading: number;
   current_reading: number;
   consumption: number;
+  multiplier: number;
+  actual_consumption: number;
+  occupancy_rate: number | null;
   photo_url: string | null;
   notes: string | null;
   recorded_by_name: string;
@@ -71,6 +74,9 @@ export function UtilityOutletHistoryModal({
         date: format(new Date(r.recorded_at), "MMM d"),
         fullDate: format(new Date(r.recorded_at), "MMM d, yyyy h:mm a"),
         consumption: r.consumption,
+        actualConsumption: r.actual_consumption,
+        multiplier: r.multiplier,
+        occupancyRate: r.occupancy_rate,
         current: r.current_reading,
       }));
   }, [readings]);
@@ -126,9 +132,16 @@ export function UtilityOutletHistoryModal({
             </p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="text-xs text-muted-foreground">Total Consumption</p>
+            <p className="text-xs text-muted-foreground">
+              Actual Consumption
+              {isElectricity && outlet.is_three_phase
+                ? ` (×${outlet.multiplier})`
+                : ""}
+            </p>
             <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400">
-              {outlet.total_consumption.toLocaleString(undefined, { maximumFractionDigits: 2 })}{" "}
+              {outlet.total_actual_consumption.toLocaleString(undefined, {
+                maximumFractionDigits: 2,
+              })}{" "}
               {outlet.unit}
             </p>
           </div>
@@ -143,7 +156,7 @@ export function UtilityOutletHistoryModal({
           {chartData.length > 0 && (
             <div className="rounded-lg border p-3">
               <p className="text-xs font-medium text-muted-foreground mb-2">
-                Consumption Trend ({outlet.unit})
+                Actual Consumption Trend ({outlet.unit})
               </p>
               <div className="h-[220px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -166,13 +179,24 @@ export function UtilityOutletHistoryModal({
                         const pt = payload[0].payload as {
                           fullDate: string;
                           consumption: number;
+                          actualConsumption: number;
+                          multiplier: number;
+                          occupancyRate: number | null;
                           current: number;
                         };
                         return (
-                          <div className="rounded-md border bg-background px-2.5 py-1.5 text-xs shadow-md">
+                          <div className="rounded-md border bg-background px-2.5 py-1.5 text-xs shadow-md space-y-0.5">
                             <p className="font-semibold">
-                              Consumption: {pt.consumption.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit}
+                              Actual: {pt.actualConsumption.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit}
                             </p>
+                            <p className="text-muted-foreground">
+                              Raw: {pt.consumption.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit} (×{pt.multiplier})
+                            </p>
+                            {pt.occupancyRate !== null && (
+                              <p className="text-muted-foreground">
+                                Occupancy: {pt.occupancyRate}%
+                              </p>
+                            )}
                             <p className="text-muted-foreground">
                               Meter: {pt.current.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit}
                             </p>
@@ -183,7 +207,7 @@ export function UtilityOutletHistoryModal({
                     />
                     <Area
                       type="monotone"
-                      dataKey="consumption"
+                      dataKey="actualConsumption"
                       stroke={color}
                       strokeWidth={2}
                       fillOpacity={1}
@@ -205,6 +229,9 @@ export function UtilityOutletHistoryModal({
                   <TableHead>Previous</TableHead>
                   <TableHead>Current</TableHead>
                   <TableHead>Consumption</TableHead>
+                  <TableHead>Multiplier</TableHead>
+                  <TableHead>Actual Consumption</TableHead>
+                  <TableHead>Occupancy (%)</TableHead>
                   <TableHead>Recorded By</TableHead>
                   <TableHead>Notes</TableHead>
                   <TableHead>Photo</TableHead>
@@ -214,7 +241,7 @@ export function UtilityOutletHistoryModal({
               <TableBody>
                 {readings.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground py-6">
+                    <TableCell colSpan={11} className="text-center text-muted-foreground py-6">
                       No readings logged yet for this outlet.
                     </TableCell>
                   </TableRow>
@@ -230,19 +257,32 @@ export function UtilityOutletHistoryModal({
                       <TableCell className="text-xs font-medium">
                         {r.current_reading.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                       </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {r.consumption >= 0 ? "+" : ""}
+                        {r.consumption.toLocaleString(undefined, { maximumFractionDigits: 2 })}{" "}
+                        {outlet.unit}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {isElectricity ? `×${r.multiplier}` : "—"}
+                      </TableCell>
                       <TableCell>
                         <Badge
-                          variant={r.consumption < 0 ? "destructive" : "outline"}
+                          variant={r.actual_consumption < 0 ? "destructive" : "outline"}
                           className={
-                            r.consumption >= 0
+                            r.actual_consumption >= 0
                               ? "border-emerald-200 text-emerald-700 dark:text-emerald-300"
                               : undefined
                           }
                         >
-                          {r.consumption >= 0 ? "+" : ""}
-                          {r.consumption.toLocaleString(undefined, { maximumFractionDigits: 2 })}{" "}
+                          {r.actual_consumption >= 0 ? "+" : ""}
+                          {r.actual_consumption.toLocaleString(undefined, {
+                            maximumFractionDigits: 2,
+                          })}{" "}
                           {outlet.unit}
                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs whitespace-nowrap">
+                        {r.occupancy_rate !== null ? `${r.occupancy_rate}%` : "—"}
                       </TableCell>
                       <TableCell className="text-xs">{r.recorded_by_name}</TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[160px] truncate">

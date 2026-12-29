@@ -37,11 +37,16 @@ export interface UtilityOutletSummary {
   unit: string;
   reading_frequency: "daily" | "weekly";
   starting_reading: number;
+  is_three_phase: boolean;
+  multiplier: number;
   is_active: boolean;
   latest_reading: number | null;
   latest_recorded_at: string | null;
   last_consumption: number | null;
+  last_actual_consumption: number | null;
   total_consumption: number;
+  total_actual_consumption: number;
+  latest_occupancy_rate: number | null;
   latest_photo_url: string | null;
   reading_count: number;
 }
@@ -113,6 +118,7 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentReading, setCurrentReading] = useState("");
+  const [occupancyRate, setOccupancyRate] = useState("");
   const [notes, setNotes] = useState("");
   const [allowReset, setAllowReset] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -130,6 +136,11 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
       ? parsedCurrent - previousReading
       : null;
   const isNegative = delta !== null && delta < 0;
+  const effectiveMultiplier =
+    outlet.utility_type === "electricity" && outlet.is_three_phase
+      ? Number(outlet.multiplier || 1)
+      : 1;
+  const actualDelta = delta !== null ? delta * effectiveMultiplier : null;
 
   const clearPhoto = () => {
     if (photoPreview) {
@@ -143,6 +154,7 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
 
   const resetForm = () => {
     setCurrentReading("");
+    setOccupancyRate("");
     setNotes("");
     setAllowReset(false);
     setError(null);
@@ -189,11 +201,27 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
       return;
     }
 
+    const trimmedOccupancy = occupancyRate.trim();
+    if (trimmedOccupancy !== "") {
+      const parsedOccupancy = Number(trimmedOccupancy);
+      if (
+        !Number.isFinite(parsedOccupancy) ||
+        parsedOccupancy < 0 ||
+        parsedOccupancy > 100
+      ) {
+        setError("Occupancy rate must be between 0 and 100%.");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append("outlet_id", outlet.id);
       formData.append("current_reading", String(parsedCurrent));
+      if (trimmedOccupancy !== "") {
+        formData.append("occupancy_rate", trimmedOccupancy);
+      }
       formData.append("notes", notes.trim());
       formData.append("allow_reset", String(allowReset));
       if (photoFile) {
@@ -262,6 +290,11 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
                 <Badge variant="outline" className="capitalize">
                   {outlet.reading_frequency}
                 </Badge>
+                {isElectricity && outlet.is_three_phase && (
+                  <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+                    3-Phase (×{outlet.multiplier})
+                  </Badge>
+                )}
               </div>
             </div>
 
@@ -309,17 +342,32 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
 
             {delta !== null && (
               <div
-                className={`rounded-md border px-3 py-2 text-xs flex items-center justify-between ${
+                className={`rounded-md border px-3 py-2 text-xs space-y-1 ${
                   isNegative
                     ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
                     : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
                 }`}
               >
-                <span>Calculated consumption:</span>
-                <span className="font-semibold">
-                  {delta >= 0 ? "+" : ""}
-                  {delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit}
-                </span>
+                <div className="flex items-center justify-between">
+                  <span>Raw consumption:</span>
+                  <span className="font-semibold">
+                    {delta >= 0 ? "+" : ""}
+                    {delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} {outlet.unit}
+                  </span>
+                </div>
+                {(outlet.is_three_phase || effectiveMultiplier !== 1) &&
+                  actualDelta !== null && (
+                    <div className="flex items-center justify-between border-t border-current/15 pt-1">
+                      <span>Actual consumption (×{effectiveMultiplier}):</span>
+                      <span className="font-semibold">
+                        {actualDelta >= 0 ? "+" : ""}
+                        {actualDelta.toLocaleString(undefined, {
+                          maximumFractionDigits: 2,
+                        })}{" "}
+                        {outlet.unit}
+                      </span>
+                    </div>
+                  )}
               </div>
             )}
 
@@ -334,6 +382,26 @@ export function LogUtilityReadingModal({ outlet }: { outlet: UtilityOutletSummar
                 Meter reset / rollover (allow reading lower than previous)
               </label>
             )}
+          </div>
+
+          {/* Occupancy Rate */}
+          <div className="space-y-2">
+            <Label htmlFor={`occupancy-${outlet.id}`}>
+              Occupancy Rate (%) (optional)
+            </Label>
+            <Input
+              id={`occupancy-${outlet.id}`}
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              value={occupancyRate}
+              onChange={(e) => {
+                setError(null);
+                setOccupancyRate(e.target.value);
+              }}
+              placeholder="e.g. 85"
+            />
           </div>
 
           {/* Photo Upload / Camera Capture */}
