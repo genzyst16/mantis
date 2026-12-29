@@ -1,18 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   Clock,
+  Copy,
   Edit,
   ExternalLink,
   Loader2,
   PlayCircle,
   Plus,
   Search,
+  Settings2,
   Trash2,
 } from "lucide-react";
 import {
@@ -578,6 +581,96 @@ function StatusSelectCell({ jobOrder }: { jobOrder: JobOrderSummary }) {
   );
 }
 
+function AcumaticaEmbedInfoModal() {
+  const [open, setOpen] = useState(false);
+  const [origin, setOrigin] = useState("https://your-mantis-domain.vercel.app");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  const items = [
+    {
+      key: "instance",
+      label: "Acumatica Instance URL",
+      value: "https://hhg.p4pclouderp.com/PRD",
+    },
+    {
+      key: "redirect",
+      label: "Redirect URI (SM303010 Connected Applications)",
+      value: `${origin}/api/auth/acumatica/callback`,
+    },
+    {
+      key: "embed",
+      label: "Embed URL (SM200520 Site Map Workspace)",
+      value: `${origin}/job-orders?embed=1&sso=acumatica`,
+    },
+    {
+      key: "scopes",
+      label: "Required Flow & Scopes",
+      value: "Authorization Code · openid profile email",
+    },
+  ];
+
+  const handleCopy = async (key: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      // ignore clipboard failures
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="outline" />}>
+        <Settings2 className="mr-2 h-4 w-4" /> Acumatica SSO &amp; Embed
+      </DialogTrigger>
+
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Acumatica ERP SSO &amp; Embed Setup</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 pt-2 text-sm">
+          <p className="text-xs text-muted-foreground">
+            Configure a Connected Application in Acumatica (<strong>SM303010</strong>),
+            then set <code>ACUMATICA_CLIENT_ID</code> and{" "}
+            <code>ACUMATICA_CLIENT_SECRET</code> in your deployment environment.
+          </p>
+
+          {items.map((item) => (
+            <div key={item.key} className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {item.label}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={item.value} className="font-mono text-xs" />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => handleCopy(item.key, item.value)}
+                >
+                  {copiedKey === item.key ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function DeleteJobOrderButton({ jobOrder }: { jobOrder: JobOrderSummary }) {
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -735,6 +828,7 @@ export function JobOrdersAdminClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <AcumaticaEmbedInfoModal />
           <Link href="/job-orders">
             <Button variant="outline">
               <ExternalLink className="mr-2 h-4 w-4" /> Request Portal

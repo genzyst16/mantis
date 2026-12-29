@@ -6,6 +6,10 @@ export async function updateSession(request: NextRequest) {
     request,
   });
 
+  const isHttps =
+    request.headers.get('x-forwarded-proto') === 'https' ||
+    request.nextUrl.protocol === 'https:';
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -15,12 +19,15 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value));
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           supabaseResponse = NextResponse.next({
             request,
           });
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, {
+              ...options,
+              ...(isHttps ? { sameSite: 'none' as const, secure: true } : {}),
+            })
           );
         },
       },
@@ -34,8 +41,10 @@ export async function updateSession(request: NextRequest) {
 
   // Protect routes based on authentication status and path
   const isAuthRoute = request.nextUrl.pathname.startsWith('/login');
-  
-  if (!user && !isAuthRoute) {
+  const isAcumaticaAuthRoute = request.nextUrl.pathname.startsWith('/api/auth/acumatica');
+  const isJobOrdersPortalRoute = request.nextUrl.pathname.startsWith('/job-orders');
+
+  if (!user && !isAuthRoute && !isAcumaticaAuthRoute && !isJobOrdersPortalRoute) {
     // Redirect to login page if user is not authenticated and trying to access protected route
     const url = request.nextUrl.clone();
     url.pathname = '/login';

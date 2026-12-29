@@ -1,21 +1,49 @@
 import { redirect } from "next/navigation";
 import { JobOrderPortalClient } from "@/components/JobOrderPortalClient";
+import { JobOrderSsoGate } from "@/components/JobOrderSsoGate";
 import type {
   JobOrderHistoryEntry,
   JobOrderSummary,
 } from "@/components/JobOrderHistoryModal";
+import { getAcumaticaConfig } from "@/lib/acumatica";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function JobOrderPortalPage() {
+export default async function JobOrderPortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ embed?: string; sso?: string; error?: string }>;
+}) {
+  const params = await searchParams;
+  const isEmbedded = params.embed === "1";
+  const ssoParam = params.sso;
+  const errorCode = params.error;
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    const config = getAcumaticaConfig();
+    if (ssoParam === "acumatica" && config.configured && !errorCode) {
+      const next = isEmbedded ? "/job-orders?embed=1" : "/job-orders";
+      redirect(
+        `/api/auth/acumatica/login?next=${encodeURIComponent(next)}${
+          isEmbedded ? "&embed=1" : ""
+        }`
+      );
+    }
+
+    return (
+      <JobOrderSsoGate
+        embedProp={isEmbedded}
+        acumaticaBaseUrl={config.baseUrl}
+        acumaticaConfigured={config.configured}
+        errorCode={errorCode}
+      />
+    );
   }
 
   const supabaseAdmin = createAdminClient();
@@ -156,6 +184,7 @@ export default async function JobOrderPortalPage() {
       }))}
       homeHref={homeHref}
       requestorName={requestorName}
+      isEmbedded={isEmbedded}
     />
   );
 }

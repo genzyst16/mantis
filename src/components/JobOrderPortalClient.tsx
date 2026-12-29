@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { format } from "date-fns";
@@ -282,6 +282,7 @@ export function JobOrderPortalClient({
   properties,
   homeHref,
   requestorName,
+  isEmbedded = false,
 }: {
   jobOrders: JobOrderSummary[];
   historyByJobOrder: Record<string, JobOrderHistoryEntry[]>;
@@ -289,8 +290,20 @@ export function JobOrderPortalClient({
   properties: PortalOption[];
   homeHref: string;
   requestorName: string;
+  isEmbedded?: boolean;
 }) {
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [embeddedMode, setEmbeddedMode] = useState<boolean>(isEmbedded);
+
+  useEffect(() => {
+    try {
+      if (window.self !== window.top) {
+        setEmbeddedMode(true);
+      }
+    } catch {
+      setEmbeddedMode(true);
+    }
+  }, []);
 
   const filtered = useMemo(() => {
     if (statusFilter === "All") return jobOrders;
@@ -312,49 +325,55 @@ export function JobOrderPortalClient({
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col">
-      {/* Sticky Portal Header */}
-      <header className="bg-white dark:bg-slate-900 border-b sticky top-0 z-10 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Image
-              src="/logo.png"
-              alt="Mantis Logo"
-              width={96}
-              height={30}
-              className="h-7 w-auto object-contain shrink-0"
-            />
-            <div className="border-l pl-3 min-w-0 hidden sm:block">
-              <p className="text-sm font-semibold truncate">
-                Job Order Request Portal
-              </p>
-              <p className="text-[11px] text-muted-foreground truncate">
-                Signed in as {requestorName}
-              </p>
+      {/* Sticky Portal Header (hidden when embedded in Acumatica ERP) */}
+      {!embeddedMode && (
+        <header className="bg-white dark:bg-slate-900 border-b sticky top-0 z-10 shadow-xs">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Image
+                src="/logo.png"
+                alt="Mantis Logo"
+                width={96}
+                height={30}
+                className="h-7 w-auto object-contain shrink-0"
+              />
+              <div className="border-l pl-3 min-w-0 hidden sm:block">
+                <p className="text-sm font-semibold truncate">
+                  Job Order Request Portal
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  Signed in as {requestorName}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href={homeHref}>
+                <Button variant="outline" size="sm">
+                  <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                  {homeHref === "/admin" ? "Admin" : "Dashboard"}
+                </Button>
+              </Link>
+              <form action="/auth/signout" method="post">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  type="submit"
+                  title="Sign Out"
+                >
+                  <LogOut className="h-4 w-4 text-slate-500" />
+                </Button>
+              </form>
             </div>
           </div>
+        </header>
+      )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href={homeHref}>
-              <Button variant="outline" size="sm">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                {homeHref === "/admin" ? "Admin" : "Dashboard"}
-              </Button>
-            </Link>
-            <form action="/auth/signout" method="post">
-              <Button
-                variant="ghost"
-                size="icon"
-                type="submit"
-                title="Sign Out"
-              >
-                <LogOut className="h-4 w-4 text-slate-500" />
-              </Button>
-            </form>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main
+        className={`flex-1 max-w-6xl w-full mx-auto ${
+          embeddedMode ? "px-3 sm:px-4 py-4 space-y-4" : "px-4 sm:px-6 py-6 space-y-6"
+        }`}
+      >
         {/* Title & CTA */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
