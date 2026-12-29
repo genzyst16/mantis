@@ -48,8 +48,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
-      <Card className="w-full max-w-md shadow-lg">
+    <div
+      className="relative flex min-h-screen items-center justify-center bg-cover bg-center bg-no-repeat p-4"
+      style={{ backgroundImage: "url('/login-bg.jpg')" }}
+    >
+      <div className="absolute inset-0 bg-slate-950/25" aria-hidden="true" />
+      <Card className="relative z-10 w-full max-w-md border-white/50 bg-white/90 shadow-2xl backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/88">
         <CardHeader className="space-y-1 text-center">
           <div className="flex justify-center mb-4">
             <Image src="/logo.png" alt="Mantis Logo" width={200} height={60} className="h-16 w-auto object-contain" />
