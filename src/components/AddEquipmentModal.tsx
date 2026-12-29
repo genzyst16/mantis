@@ -10,7 +10,15 @@ import { Loader2, Plus } from "lucide-react";
 import { addEquipment } from "@/app/actions/phase4";
 import { isGeneratorSetsCategory } from "@/lib/equipment";
 
-export function AddEquipmentModal({ properties, categories }: { properties: any[], categories: any[] }) {
+export function AddEquipmentModal({
+  properties,
+  categories,
+  rooms = [],
+}: {
+  properties: any[];
+  categories: any[];
+  rooms?: { id: string; property_id: string; room_number: string; room_name?: string | null }[];
+}) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -18,10 +26,12 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [propertyId, setPropertyId] = useState("");
+  const [roomId, setRoomId] = useState("");
   const [loadCapacity, setLoadCapacity] = useState("");
 
   const showLoadCapacity = isGeneratorSetsCategory(category);
   const selectedPropertyName = properties.find(p => p.id === propertyId)?.property_name;
+  const propertyRooms = rooms.filter(r => r.property_id === propertyId);
 
   const handleCategoryChange = (value: string | null) => {
     const next = value ?? "";
@@ -41,6 +51,7 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
       equipment_name: name,
       equipment_category: category,
       property_id: propertyId,
+      room_id: roomId || null,
       load_capacity: showLoadCapacity ? loadCapacity : undefined,
     });
 
@@ -52,6 +63,7 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
       setName("");
       setCategory("");
       setPropertyId("");
+      setRoomId("");
       setLoadCapacity("");
     }
     setIsSubmitting(false);
@@ -69,7 +81,15 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div className="space-y-2">
             <Label>Property</Label>
-            <Select onValueChange={(v) => v && setPropertyId(v)} value={propertyId}>
+            <Select
+              onValueChange={(v) => {
+                if (v) {
+                  setPropertyId(v);
+                  setRoomId("");
+                }
+              }}
+              value={propertyId}
+            >
               <SelectTrigger className="w-full">
                 <span className="truncate flex-1 text-left">
                   {selectedPropertyName || <span className="text-muted-foreground">Select property...</span>}
@@ -82,6 +102,24 @@ export function AddEquipmentModal({ properties, categories }: { properties: any[
               </SelectContent>
             </Select>
           </div>
+          {propertyId && propertyRooms.length > 0 && (
+            <div className="space-y-2">
+              <Label>Installed in Room (optional)</Label>
+              <select
+                value={roomId}
+                onChange={(e) => setRoomId(e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <option value="">Not installed in a specific room</option>
+                {propertyRooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.room_number}
+                    {r.room_name ? ` — ${r.room_name}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="space-y-2">
             <Label>Equipment Code / Tag Number</Label>
             <Input required value={code} onChange={e => setCode(e.target.value)} placeholder="e.g. GEN-001" />

@@ -135,7 +135,7 @@ export default async function EquipmentHistoryPage(props: {
   // 1. Fetch equipment metadata
   const { data: equipment, error: eqError } = await supabaseAdmin
     .from("equipment")
-    .select("*, properties(property_name, property_code), maintenance_areas(area_name)")
+    .select("*, properties(property_name, property_code), maintenance_areas(area_name), property_rooms(room_number, room_name)")
     .eq("id", id)
     .single();
 
@@ -404,6 +404,9 @@ export default async function EquipmentHistoryPage(props: {
             <strong className="mr-1 text-foreground">Location:</strong>
             {propertyObj?.property_name || "Unassigned"}
             {areaObj?.area_name ? ` - ${areaObj.area_name}` : ""}
+            {normalizeToArray((equipment as any).property_rooms)[0]?.room_number
+              ? ` · Room ${normalizeToArray((equipment as any).property_rooms)[0].room_number}`
+              : ""}
           </span>
           {showLoadCapacity && (
             <span className="inline-flex items-center rounded-md border bg-card px-2.5 py-1 text-muted-foreground">

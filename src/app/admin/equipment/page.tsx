@@ -24,13 +24,16 @@ export default async function AdminEquipmentPage() {
   const canEdit = hasPermission(userPerms, "equipment.edit");
   const canDelete = hasPermission(userPerms, "equipment.delete");
   
-  const { data: equipmentList } = await supabase
-    .from("equipment")
-    .select("*, properties(property_name), maintenance_areas(area_name)")
-    .order("created_at", { ascending: false });
-
-  const { data: properties } = await supabase.from("properties").select("id, property_name, property_code").order("property_name");
-  const { data: categories } = await supabase.from("equipment_categories").select("id, name").order("name");
+  const [{ data: equipmentList }, { data: properties }, { data: categories }, { data: rooms }] =
+    await Promise.all([
+      supabase
+        .from("equipment")
+        .select("*, properties(property_name), maintenance_areas(area_name), property_rooms(room_number, room_name)")
+        .order("created_at", { ascending: false }),
+      supabase.from("properties").select("id, property_name, property_code").order("property_name"),
+      supabase.from("equipment_categories").select("id, name").order("name"),
+      supabase.from("property_rooms").select("id, property_id, room_number, room_name").order("room_number"),
+    ]);
 
   const hasGeneratorSets = (equipmentList || []).some((eq: any) =>
     isGeneratorSetsCategory(eq.equipment_category)
@@ -43,8 +46,8 @@ export default async function AdminEquipmentPage() {
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Equipment Registry</h2>
         {canCreate && (
           <div className="flex flex-wrap items-center gap-2">
-            <BulkAddEquipmentModal properties={properties || []} categories={categories || []} />
-            <AddEquipmentModal properties={properties || []} categories={categories || []} />
+            <BulkAddEquipmentModal properties={properties || []} categories={categories || []} rooms={rooms || []} />
+            <AddEquipmentModal properties={properties || []} categories={categories || []} rooms={rooms || []} />
           </div>
         )}
       </div>
@@ -90,8 +93,16 @@ export default async function AdminEquipmentPage() {
                       </TableCell>
                     )}
                     <TableCell className="text-slate-500 text-sm">
-                      {eq.properties?.property_name}
-                      {eq.maintenance_areas?.area_name ? ` - ${eq.maintenance_areas.area_name}` : ""}
+                      <div>
+                        {eq.properties?.property_name}
+                        {eq.maintenance_areas?.area_name ? ` - ${eq.maintenance_areas.area_name}` : ""}
+                      </div>
+                      {eq.property_rooms?.room_number && (
+                        <Badge variant="outline" className="mt-1 text-[11px] font-normal">
+                          Room {eq.property_rooms.room_number}
+                          {eq.property_rooms.room_name ? ` (${eq.property_rooms.room_name})` : ""}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       {isArchived ? (
@@ -117,6 +128,7 @@ export default async function AdminEquipmentPage() {
                               equipment={eq}
                               properties={properties || []}
                               categories={categories || []}
+                              rooms={rooms || []}
                             />
                             <ArchiveEquipmentButton equipment={eq} />
                           </>

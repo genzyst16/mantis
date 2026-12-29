@@ -22,10 +22,12 @@ export function EditEquipmentModal({
   equipment,
   properties,
   categories,
+  rooms = [],
 }: {
   equipment: any;
   properties: { id: string; property_name: string }[];
   categories: { id: string; name: string }[];
+  rooms?: { id: string; property_id: string; room_number: string; room_name?: string | null }[];
 }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -34,10 +36,12 @@ export function EditEquipmentModal({
   const [name, setName] = useState(equipment.equipment_name || "");
   const [category, setCategory] = useState(equipment.equipment_category || "");
   const [propertyId, setPropertyId] = useState(equipment.property_id || "");
+  const [roomId, setRoomId] = useState(equipment.room_id || "");
   const [loadCapacity, setLoadCapacity] = useState(equipment.load_capacity || "");
   const [status, setStatus] = useState(equipment.status || "Active");
 
   const showLoadCapacity = isGeneratorSetsCategory(category);
+  const propertyRooms = rooms.filter((r) => r.property_id === propertyId);
 
   const handleOpenChange = (val: boolean) => {
     setOpen(val);
@@ -46,6 +50,7 @@ export function EditEquipmentModal({
       setName(equipment.equipment_name || "");
       setCategory(equipment.equipment_category || "");
       setPropertyId(equipment.property_id || "");
+      setRoomId(equipment.room_id || "");
       setLoadCapacity(equipment.load_capacity || "");
       setStatus(equipment.status || "Active");
     }
@@ -71,6 +76,7 @@ export function EditEquipmentModal({
       equipment_name: name,
       equipment_category: category,
       property_id: propertyId,
+      room_id: roomId || null,
       load_capacity: showLoadCapacity ? loadCapacity : undefined,
       status,
     });
@@ -108,7 +114,10 @@ export function EditEquipmentModal({
             <select
               id={`edit-eq-property-${equipment.id}`}
               value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
+              onChange={(e) => {
+                setPropertyId(e.target.value);
+                setRoomId("");
+              }}
               className={selectClassName}
               required
             >
@@ -120,6 +129,28 @@ export function EditEquipmentModal({
               ))}
             </select>
           </div>
+
+          {propertyId && propertyRooms.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor={`edit-eq-room-${equipment.id}`}>
+                Installed in Room (optional)
+              </Label>
+              <select
+                id={`edit-eq-room-${equipment.id}`}
+                value={roomId}
+                onChange={(e) => setRoomId(e.target.value)}
+                className={selectClassName}
+              >
+                <option value="">Not installed in a specific room</option>
+                {propertyRooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    Room {r.room_number}
+                    {r.room_name ? ` — ${r.room_name}` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor={`edit-eq-code-${equipment.id}`}>

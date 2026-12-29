@@ -1,11 +1,14 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AddPropertyModal } from "@/components/AddPropertyModal";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { DeletePropertyButton } from "@/components/DeletePropertyButton";
+import { PropertyRoomsModal, type PropertyRoomItem } from "@/components/PropertyRoomsModal";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminPropertiesPage() {
   const supabase = await createClient();
@@ -17,11 +20,51 @@ export default async function AdminPropertiesPage() {
   const canCreate = hasPermission(userPerms, "properties.create");
   const canEdit = hasPermission(userPerms, "properties.edit");
   const canDelete = hasPermission(userPerms, "properties.delete");
+
+  const supabaseAdmin = createAdminClient();
   
-  const { data: properties } = await supabase
-    .from("properties")
-    .select("*, maintenance_areas(count)")
-    .order("created_at", { ascending: false });
+  const [{ data: properties }, { data: roomsData }, { data: taggedEquipment }] =
+    await Promise.all([
+      supabase
+        .from("properties")
+        .select("*, maintenance_areas(count)")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("property_rooms")
+        .select("id, property_id, room_number, room_name, floor, room_type, status, notes")
+        .order("room_number"),
+      supabaseAdmin
+        .from("equipment")
+        .select("id, room_id")
+        .not("room_id", "is", null),
+    ]);
+
+  const equipmentCountByRoom = new Map<string, number>();
+  for (const eq of taggedEquipment || []) {
+    if (eq.room_id) {
+      equipmentCountByRoom.set(
+        eq.room_id,
+        (equipmentCountByRoom.get(eq.room_id) || 0) + 1
+      );
+    }
+  }
+
+  const roomsByProperty = new Map<string, PropertyRoomItem[]>();
+  for (const r of roomsData || []) {
+    const arr = roomsByProperty.get(r.property_id) || [];
+    arr.push({
+      id: r.id,
+      property_id: r.property_id,
+      room_number: r.room_number,
+      room_name: r.room_name || null,
+      floor: r.floor || null,
+      room_type: r.room_type || "Guest Room",
+      status: (r.status || "Active") as PropertyRoomItem["status"],
+      notes: r.notes || null,
+      equipment_count: equipmentCountByRoom.get(r.id) || 0,
+    });
+    roomsByProperty.set(r.property_id, arr);
+  }
 
   return (
     <div className="space-y-6">
@@ -43,6 +86,7 @@ export default async function AdminPropertiesPage() {
                 <TableHead>Code</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Areas</TableHead>
+                <TableHead>Rooms</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -50,7 +94,7 @@ export default async function AdminPropertiesPage() {
             <TableBody>
               {(!properties || properties.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-slate-500 py-6">
+                  <TableCell colSpan={6} className="text-center text-slate-500 py-6">
                     No properties found.
                   </TableCell>
                 </TableRow>
@@ -60,6 +104,13 @@ export default async function AdminPropertiesPage() {
                   <TableCell className="font-medium">{prop.property_code}</TableCell>
                   <TableCell>{prop.property_name}</TableCell>
                   <TableCell>{prop.maintenance_areas?.[0]?.count || 0}</TableCell>
+                  <TableCell>
+                    <PropertyRoomsModal
+                      property={prop}
+                      rooms={roomsByProperty.get(prop.id) || []}
+                      canManage={canCreate || canEdit}
+                    />
+                  </TableCell>
                   <TableCell>
                     {prop.is_active ? <Badge className="bg-emerald-100 text-emerald-800">Active</Badge> : <Badge variant="secondary">Inactive</Badge>}
                   </TableCell>

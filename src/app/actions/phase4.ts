@@ -40,6 +40,8 @@ function revalidateEquipmentPaths() {
   revalidatePath("/admin/equipment");
   revalidatePath("/admin/checkpoints");
   revalidatePath("/admin/reports/equipment");
+  revalidatePath("/admin/properties");
+  revalidatePath("/admin/room-checklist");
 }
 
 export async function addEquipment(data: {
@@ -47,6 +49,7 @@ export async function addEquipment(data: {
   equipment_name: string;
   equipment_category: string;
   property_id: string;
+  room_id?: string | null;
   load_capacity?: string;
 }) {
   const supabase = await createClient();
@@ -74,6 +77,7 @@ export async function addEquipment(data: {
     equipment_name,
     equipment_category: equipment_category || null,
     property_id,
+    room_id: data.room_id?.trim() || null,
     load_capacity: isGeneratorSetsCategory(equipment_category)
       ? data.load_capacity?.trim() || null
       : null,
@@ -88,6 +92,7 @@ export interface BulkEquipmentInput {
   equipment_name: string;
   equipment_category?: string;
   property_id: string;
+  room_id?: string | null;
   load_capacity?: string;
   manufacturer?: string;
   model?: string;
@@ -123,6 +128,7 @@ export async function bulkAddEquipment(
     equipment_name: (item.equipment_name ?? "").trim(),
     equipment_category: (item.equipment_category ?? "").trim(),
     property_id: (item.property_id ?? "").trim(),
+    room_id: (item.room_id ?? "").trim(),
     load_capacity: (item.load_capacity ?? "").trim(),
     manufacturer: (item.manufacturer ?? "").trim(),
     model: (item.model ?? "").trim(),
@@ -195,6 +201,7 @@ export async function bulkAddEquipment(
     equipment_code: r.equipment_code,
     equipment_name: r.equipment_name,
     property_id: r.property_id,
+    room_id: r.room_id || null,
     equipment_category: r.equipment_category || null,
     load_capacity: isGeneratorSetsCategory(r.equipment_category)
       ? r.load_capacity || null
@@ -223,6 +230,7 @@ export async function updateEquipment(
     equipment_name: string;
     equipment_category?: string;
     property_id: string;
+    room_id?: string | null;
     load_capacity?: string;
     status?: string;
   }
@@ -254,6 +262,7 @@ export async function updateEquipment(
       equipment_name,
       equipment_category: equipment_category || null,
       property_id,
+      room_id: data.room_id?.trim() || null,
       load_capacity: isGeneratorSetsCategory(equipment_category)
         ? data.load_capacity?.trim() || null
         : null,

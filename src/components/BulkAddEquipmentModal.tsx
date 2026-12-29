@@ -55,6 +55,7 @@ interface ParsedUploadRow {
   equipment_category: string;
   load_capacity: string;
   raw_property: string;
+  raw_room: string;
   manufacturer: string;
   model: string;
   serial_number: string;
@@ -63,6 +64,7 @@ interface ParsedUploadRow {
 interface EvaluatedUploadRow extends ParsedUploadRow {
   resolvedPropertyId: string;
   resolvedPropertyLabel: string;
+  resolvedRoomId: string | null;
   error: string | null;
 }
 
@@ -72,6 +74,7 @@ const HEADER_ALIASES = {
   category: ["equipment_category", "category", "type"],
   load_capacity: ["load_capacity", "load", "capacity", "kva", "kw", "rating"],
   property: ["property_code", "property_name", "property", "property_id", "site"],
+  room: ["room_number", "room", "room_name"],
   manufacturer: ["manufacturer", "brand", "make"],
   model: ["model"],
   serial_number: ["serial_number", "serial", "sn"],
@@ -156,12 +159,21 @@ function resolvePropertyMatch(
  * Modal allowing bulk creation of equipment via either an interactive multi-row
  * table or CSV/Excel spreadsheet upload.
  */
+export interface RoomOption {
+  id: string;
+  property_id: string;
+  room_number: string;
+  room_name?: string | null;
+}
+
 export function BulkAddEquipmentModal({
   properties,
   categories,
+  rooms = [],
 }: {
   properties: PropertyOption[];
   categories: CategoryOption[];
+  rooms?: RoomOption[];
 }) {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("manual");
@@ -264,14 +276,29 @@ export function BulkAddEquipmentModal({
       const propMatch = resolvePropertyMatch(row.raw_property, fallbackPropertyId, properties);
       if (propMatch.error) reasons.push(propMatch.error);
 
+      let resolvedRoomId: string | null = null;
+      if (row.raw_room.trim() && propMatch.id) {
+        const roomNeedle = row.raw_room.trim().toLowerCase();
+        const matchedRoom = rooms.find(
+          (rm) =>
+            rm.property_id === propMatch.id &&
+            (rm.room_number.trim().toLowerCase() === roomNeedle ||
+              (rm.room_name && rm.room_name.trim().toLowerCase() === roomNeedle))
+        );
+        if (matchedRoom) {
+          resolvedRoomId = matchedRoom.id;
+        }
+      }
+
       return {
         ...row,
         resolvedPropertyId: propMatch.id,
         resolvedPropertyLabel: propMatch.label,
+        resolvedRoomId,
         error: reasons.length > 0 ? reasons.join("; ") : null,
       };
     });
-  }, [parsedUploadRows, fallbackPropertyId, properties]);
+  }, [parsedUploadRows, fallbackPropertyId, properties, rooms]);
 
   const validUploadRows = useMemo(
     () => evaluatedUploadRows.filter((r) => !r.error),
@@ -355,6 +382,7 @@ export function BulkAddEquipmentModal({
         equipment_category: firstCategory,
         load_capacity: genSetCategory ? "500 kVA" : "",
         property_code: sampleProperty,
+        room_number: "",
         manufacturer: "Caterpillar",
         model: "C15",
         serial_number: "SN-10001",
@@ -365,6 +393,7 @@ export function BulkAddEquipmentModal({
         equipment_category: secondCategory,
         load_capacity: "",
         property_code: sampleProperty,
+        room_number: "",
         manufacturer: "Grundfos",
         model: "CR-32",
         serial_number: "SN-10002",
@@ -415,6 +444,7 @@ export function BulkAddEquipmentModal({
         const equipment_category = extractField(normalizedRecord, HEADER_ALIASES.category);
         const load_capacity = extractField(normalizedRecord, HEADER_ALIASES.load_capacity);
         const raw_property = extractField(normalizedRecord, HEADER_ALIASES.property);
+        const raw_room = extractField(normalizedRecord, HEADER_ALIASES.room);
         const manufacturer = extractField(normalizedRecord, HEADER_ALIASES.manufacturer);
         const model = extractField(normalizedRecord, HEADER_ALIASES.model);
         const serial_number = extractField(normalizedRecord, HEADER_ALIASES.serial_number);
@@ -426,6 +456,7 @@ export function BulkAddEquipmentModal({
           !equipment_category &&
           !load_capacity &&
           !raw_property &&
+          !raw_room &&
           !manufacturer &&
           !model &&
           !serial_number
@@ -441,6 +472,7 @@ export function BulkAddEquipmentModal({
           equipment_category,
           load_capacity,
           raw_property,
+          raw_room,
           manufacturer,
           model,
           serial_number,
@@ -538,6 +570,7 @@ export function BulkAddEquipmentModal({
         ? r.load_capacity.trim() || undefined
         : undefined,
       property_id: r.resolvedPropertyId,
+      room_id: r.resolvedRoomId || undefined,
       manufacturer: r.manufacturer.trim() || undefined,
       model: r.model.trim() || undefined,
       serial_number: r.serial_number.trim() || undefined,
