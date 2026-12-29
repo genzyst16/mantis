@@ -50,7 +50,7 @@ export async function loadPropertyManagerData(user: {
     supabaseAdmin
       .from("personnel_properties")
       .select("property_id")
-      .eq("profile_id", user.id),
+      .eq("user_id", user.id),
   ]);
 
   const managerName =

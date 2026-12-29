@@ -13,6 +13,35 @@ const VALID_OVERALL_STATUSES = [
   "Not Used",
 ] as const;
 
+async function canAccessProperty(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  propertyId: string
+): Promise<boolean> {
+  const { data: profile } = await supabaseAdmin
+    .from("profiles")
+    .select("is_super_admin, access_level")
+    .eq("id", userId)
+    .single();
+
+  if (
+    profile?.is_super_admin ||
+    profile?.access_level === "admin" ||
+    profile?.access_level === "both"
+  ) {
+    return true;
+  }
+
+  const { data: link } = await supabaseAdmin
+    .from("personnel_properties")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("property_id", propertyId)
+    .maybeSingle();
+
+  return Boolean(link);
+}
+
 export async function saveRoomDailyChecklist(formData: FormData) {
   const supabase = await createClient();
   const {
@@ -54,6 +83,11 @@ export async function saveRoomDailyChecklist(formData: FormData) {
 
   if (roomError || !room) {
     return { error: "Room not found." };
+  }
+
+  const allowed = await canAccessProperty(supabaseAdmin, user.id, room.property_id);
+  if (!allowed) {
+    return { error: "You are not assigned to this property." };
   }
 
   // Check existing row to preserve photo if not replaced/removed
@@ -129,6 +163,8 @@ export async function saveRoomDailyChecklist(formData: FormData) {
   }
 
   revalidatePath("/admin/room-checklist");
+  revalidatePath("/dashboard/room-checklist");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }
 
@@ -154,6 +190,11 @@ export async function markRoomNotUsed(roomId: string, checkDate: string) {
     return { error: "Room not found." };
   }
 
+  const allowed = await canAccessProperty(supabaseAdmin, user.id, room.property_id);
+  if (!allowed) {
+    return { error: "You are not assigned to this property." };
+  }
+
   const now = new Date().toISOString();
   const { error } = await supabaseAdmin
     .from("room_daily_checklists")
@@ -174,6 +215,8 @@ export async function markRoomNotUsed(roomId: string, checkDate: string) {
 
   if (error) return { error: error.message };
   revalidatePath("/admin/room-checklist");
+  revalidatePath("/dashboard/room-checklist");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }
 
@@ -192,5 +235,7 @@ export async function deleteRoomChecklist(id: string) {
 
   if (error) return { error: error.message };
   revalidatePath("/admin/room-checklist");
+  revalidatePath("/dashboard/room-checklist");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }
