@@ -4,6 +4,7 @@ import {
   type ProjectSummary,
   type ProjectUpdateEntry,
 } from "@/components/ProjectsDashboardClient";
+import { getUserPermissions, hasAnyPermission } from "@/lib/permissions";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,20 @@ export default async function AdminProjectsPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasAnyPermission(userPerms, ["projects.view", "projects.manage"])) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[50vh] text-center">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+          Access Denied
+        </h2>
+        <p className="text-slate-500">
+          You do not have permission to view Projects.
+        </p>
+      </div>
+    );
+  }
 
   const supabaseAdmin = createAdminClient();
 

@@ -57,3 +57,12 @@ export function hasPermission(userPerms: UserPermissions, requiredPermission: st
   if (userPerms.is_super_admin) return true;
   return userPerms.permissions.includes(requiredPermission);
 }
+
+/**
+ * Helper to check if a user possesses at least one of the specified permissions.
+ * Super admins bypass all checks.
+ */
+export function hasAnyPermission(userPerms: UserPermissions, requiredPermissions: string[]): boolean {
+  if (userPerms.is_super_admin) return true;
+  return requiredPermissions.some((key) => userPerms.permissions.includes(key));
+}
