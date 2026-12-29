@@ -389,7 +389,7 @@ export async function deleteUtilityOutlet(id: string) {
 
   if (error) return { error: error.message };
   revalidatePath("/admin/utilities");
-  revalidatePath("/property-manager");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }
 
@@ -516,7 +516,7 @@ export async function logUtilityReading(formData: FormData) {
   }
 
   revalidatePath("/admin/utilities");
-  revalidatePath("/property-manager");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }
 
@@ -535,6 +535,6 @@ export async function deleteUtilityReading(id: string) {
 
   if (error) return { error: error.message };
   revalidatePath("/admin/utilities");
-  revalidatePath("/property-manager");
+  revalidatePath("/property-manager", "layout");
   return { success: true };
 }

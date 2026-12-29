@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import {
   BedDouble,
@@ -15,6 +16,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  Smartphone,
   Wind,
   Wrench,
   Zap,
@@ -455,6 +457,7 @@ export function PropertyManagerPortalClient({
   utilityOutlets,
   utilityReadings,
   personnel,
+  allowDesktopView = false,
 }: {
   managerName: string;
   todayLabel: string;
@@ -470,10 +473,18 @@ export function PropertyManagerPortalClient({
   utilityOutlets: UtilityOutletSummary[];
   utilityReadings: UtilityReadingRecord[];
   personnel: { id: string; full_name?: string; email?: string }[];
+  allowDesktopView?: boolean;
 }) {
+  const router = useRouter();
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>(
     properties.length === 1 ? properties[0].id : "all"
   );
+
+  useEffect(() => {
+    if (!allowDesktopView && window.innerWidth < 768) {
+      router.replace("/property-manager/mobile");
+    }
+  }, [allowDesktopView, router]);
   const [jobOrderStatusFilter, setJobOrderStatusFilter] = useState("all");
   const [lightbox, setLightbox] = useState<{ url: string; title: string } | null>(
     null
@@ -641,6 +652,12 @@ export function PropertyManagerPortalClient({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link href="/property-manager/mobile">
+              <Button variant="outline" size="sm" title="Switch to Mobile View">
+                <Smartphone className="mr-1.5 h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Mobile</span>
+              </Button>
+            </Link>
             <Link href="/job-orders">
               <Button variant="outline" size="sm">
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
