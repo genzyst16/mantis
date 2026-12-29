@@ -2,12 +2,23 @@
 
 import { useState, useTransition } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { updateActionStatus, endorseAction } from "@/app/admin/tasks/actions";
+import {
+  updateActionStatus,
+  endorseAction,
+  completeTaskWithPhotos,
+} from "@/app/admin/tasks/actions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Loader2 } from "lucide-react";
+import {
+  TaskPhotoUploader,
+  MIN_TASK_PHOTOS,
+  MAX_TASK_PHOTOS,
+  revokeTaskPhotoUrls,
+  type TaskPhotoItem,
+} from "@/components/TaskPhotoUploader";
 
 const STATUSES = ["Unassigned", "Assigned", "On-going", "Paused", "Endorsed", "Pending", "Completed", "Closed"];
 
@@ -32,7 +43,8 @@ export function TaskStatusSelect({
   // Form States
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [photos, setPhotos] = useState<TaskPhotoItem[]>([]);
+  const [completeError, setCompleteError] = useState("");
 
   const handleStatusChange = (newStatus: string | null) => {
     if (!newStatus) return;
@@ -68,8 +80,35 @@ export function TaskStatusSelect({
   };
 
   const submitComplete = () => {
-    saveStatus("Completed", remarks, photoUrl);
-    setIsCompleteOpen(false);
+    setCompleteError("");
+    if (photos.length < MIN_TASK_PHOTOS || photos.length > MAX_TASK_PHOTOS) {
+      setCompleteError(
+        `Please upload between ${MIN_TASK_PHOTOS} and ${MAX_TASK_PHOTOS} photos to complete this task.`
+      );
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("task_id", taskId);
+      formData.append("remarks", remarks.trim());
+      formData.append("require_remarks", "false");
+      for (const item of photos) {
+        formData.append("photos", item.file);
+      }
+
+      const res = await completeTaskWithPhotos(formData);
+      if (res && "error" in res && res.error) {
+        setCompleteError(res.error);
+        return;
+      }
+
+      revokeTaskPhotoUrls(photos);
+      setPhotos([]);
+      setRemarks("");
+      setActiveStatus("Completed");
+      setIsCompleteOpen(false);
+    });
   };
 
   const getStatusColor = (status: string) => {
@@ -162,28 +201,47 @@ export function TaskStatusSelect({
       </Dialog>
 
       {/* COMPLETE DIALOG */}
-      <Dialog open={isCompleteOpen} onOpenChange={setIsCompleteOpen}>
-        <DialogContent>
+      <Dialog
+        open={isCompleteOpen}
+        onOpenChange={(open) => {
+          setIsCompleteOpen(open);
+          setCompleteError("");
+          if (!open) {
+            revokeTaskPhotoUrls(photos);
+            setPhotos([]);
+            setRemarks("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Complete Task</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <p className="text-sm text-slate-500">
-              As an Admin, providing a photo and remarks is optional but recommended for auditing.
+              Upload between {MIN_TASK_PHOTOS} and {MAX_TASK_PHOTOS} completion photos. Remarks are optional.
             </p>
+            {completeError && (
+              <div className="p-2.5 bg-red-50 text-red-600 text-xs rounded-md border border-red-100">
+                {completeError}
+              </div>
+            )}
             <div className="space-y-2">
-              <Label>Photo (Optional)</Label>
-              <Input type="file" accept="image/*" onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  // In a real app, upload to Supabase Storage here and get public URL
-                  // For now, we mock it.
-                  setPhotoUrl(URL.createObjectURL(file));
-                }
-              }} />
+              <Label>
+                Completion Photos ({MIN_TASK_PHOTOS}–{MAX_TASK_PHOTOS}){" "}
+                <span className="text-red-500">*</span>
+              </Label>
+              <TaskPhotoUploader
+                photos={photos}
+                onChange={(next) => {
+                  setPhotos(next);
+                  setCompleteError("");
+                }}
+                disabled={isPending}
+              />
             </div>
             <div className="space-y-2">
-              <Label>Completion Remarks</Label>
+              <Label>Completion Remarks (Optional)</Label>
               <Textarea 
                 placeholder="Briefly explain what was done..." 
                 value={remarks}
@@ -193,7 +251,18 @@ export function TaskStatusSelect({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsCompleteOpen(false)}>Cancel</Button>
-            <Button onClick={submitComplete} className="bg-emerald-600 hover:bg-emerald-700">Mark Completed</Button>
+            <Button
+              onClick={submitComplete}
+              className="bg-emerald-600 hover:bg-emerald-700"
+              disabled={
+                isPending ||
+                photos.length < MIN_TASK_PHOTOS ||
+                photos.length > MAX_TASK_PHOTOS
+              }
+            >
+              {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Mark Completed
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

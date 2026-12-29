@@ -6,11 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ChevronLeft, Camera, Send, MapPin, Clock } from "lucide-react";
-import { updateActionStatus, endorseAction, takeTaskAction } from "@/app/admin/tasks/actions";
+import { ChevronLeft, Send, MapPin, Clock, Loader2 } from "lucide-react";
+import {
+  updateActionStatus,
+  endorseAction,
+  takeTaskAction,
+  completeTaskWithPhotos,
+} from "@/app/admin/tasks/actions";
+import {
+  TaskPhotoUploader,
+  MIN_TASK_PHOTOS,
+  MAX_TASK_PHOTOS,
+  revokeTaskPhotoUrls,
+  type TaskPhotoItem,
+} from "@/components/TaskPhotoUploader";
 import Link from "next/link";
 
 export function ClientTaskDetails({ task, personnel, currentUserId }: { task: any; personnel: any[]; currentUserId: string }) {
@@ -24,7 +35,7 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
   
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [remarks, setRemarks] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [photos, setPhotos] = useState<TaskPhotoItem[]>([]);
   const [error, setError] = useState("");
 
   const handleStatusChange = (newStatus: string) => {
@@ -60,8 +71,8 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
   };
 
   const handleComplete = () => {
-    if (!photoUrl) {
-      setError("A completion photo is strictly required.");
+    if (photos.length < MIN_TASK_PHOTOS || photos.length > MAX_TASK_PHOTOS) {
+      setError(`Please upload between ${MIN_TASK_PHOTOS} and ${MAX_TASK_PHOTOS} completion photos.`);
       return;
     }
     if (!remarks.trim()) {
@@ -69,7 +80,23 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
       return;
     }
     startTransition(async () => {
-      await updateActionStatus(task.id, "Completed", remarks, photoUrl);
+      const formData = new FormData();
+      formData.append("task_id", task.id);
+      formData.append("remarks", remarks.trim());
+      formData.append("require_remarks", "true");
+      for (const item of photos) {
+        formData.append("photos", item.file);
+      }
+
+      const res = await completeTaskWithPhotos(formData);
+      if (res && "error" in res && res.error) {
+        setError(res.error);
+        return;
+      }
+
+      revokeTaskPhotoUrls(photos);
+      setPhotos([]);
+      setRemarks("");
       setActiveStatus("Completed");
       setIsCompleteOpen(false);
       router.push("/dashboard/history");
@@ -205,10 +232,18 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
       </Dialog>
 
       {/* Complete Modal */}
-      <Dialog open={isCompleteOpen} onOpenChange={(open) => {
-        setIsCompleteOpen(open);
-        setError("");
-      }}>
+      <Dialog
+        open={isCompleteOpen}
+        onOpenChange={(open) => {
+          setIsCompleteOpen(open);
+          setError("");
+          if (!open) {
+            revokeTaskPhotoUrls(photos);
+            setPhotos([]);
+            setRemarks("");
+          }
+        }}
+      >
         <DialogContent className="w-[90vw] rounded-2xl max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Complete Task</DialogTitle>
@@ -217,30 +252,18 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
             {error && <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">{error}</div>}
             
             <div className="space-y-2">
-              <Label className="text-slate-700 font-bold">Proof of Completion (Required) <span className="text-red-500">*</span></Label>
-              <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 flex flex-col items-center justify-center text-center bg-slate-50 relative overflow-hidden h-40">
-                {photoUrl ? (
-                  <img src={photoUrl} className="absolute inset-0 w-full h-full object-cover" alt="Proof" />
-                ) : (
-                  <>
-                    <Camera className="h-8 w-8 text-slate-400 mb-2" />
-                    <p className="text-sm text-slate-500">Tap to snap a photo</p>
-                  </>
-                )}
-                <Input 
-                  type="file" 
-                  accept="image/*" 
-                  capture="environment" 
-                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setPhotoUrl(URL.createObjectURL(file));
-                      setError("");
-                    }
-                  }} 
-                />
-              </div>
+              <Label className="text-slate-700 font-bold">
+                Proof of Completion ({MIN_TASK_PHOTOS}–{MAX_TASK_PHOTOS} photos required){" "}
+                <span className="text-red-500">*</span>
+              </Label>
+              <TaskPhotoUploader
+                photos={photos}
+                onChange={(next) => {
+                  setPhotos(next);
+                  setError("");
+                }}
+                disabled={isPending}
+              />
             </div>
 
             <div className="space-y-2">
@@ -258,8 +281,21 @@ export function ClientTaskDetails({ task, personnel, currentUserId }: { task: an
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-3">
             <Button variant="outline" className="h-12 w-full sm:w-auto" onClick={() => setIsCompleteOpen(false)}>Cancel</Button>
-            <Button onClick={handleComplete} className="h-12 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white flex gap-2" disabled={isPending}>
-              <Send className="h-4 w-4" /> Submit Completion
+            <Button
+              onClick={handleComplete}
+              className="h-12 w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white flex gap-2"
+              disabled={
+                isPending ||
+                photos.length < MIN_TASK_PHOTOS ||
+                photos.length > MAX_TASK_PHOTOS
+              }
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              Submit Completion
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { LogOut, QrCode, History, User } from 'lucide-react';
+import { LogOut, QrCode, History, User, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,10 @@ export default async function DashboardLayout({
         <Link href="/dashboard/history" className="flex flex-col items-center text-slate-500 hover:text-emerald-600 transition-colors">
           <History className="h-6 w-6 mb-1" />
           <span className="text-xs font-medium">History</span>
+        </Link>
+        <Link href="/job-orders" className="flex flex-col items-center text-slate-500 hover:text-emerald-600 transition-colors">
+          <ClipboardList className="h-6 w-6 mb-1" />
+          <span className="text-xs font-medium">Job Orders</span>
         </Link>
         <Link href="/dashboard/profile" className="flex flex-col items-center text-slate-500 hover:text-emerald-600 transition-colors">
           <User className="h-6 w-6 mb-1" />

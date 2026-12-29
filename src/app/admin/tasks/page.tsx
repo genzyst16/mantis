@@ -7,6 +7,10 @@ import { TaskStatusSelect } from "@/components/TaskStatusSelect";
 import { DeleteTaskButton } from "@/components/DeleteTaskButton";
 import { TaskDetailsSheet } from "@/components/TaskDetailsSheet";
 import { CloseTaskButton } from "@/components/CloseTaskButton";
+import {
+  TaskHistoryModal,
+  type TaskHistoryEntry,
+} from "@/components/TaskHistoryModal";
 import { getUserPermissions, hasPermission } from "@/lib/permissions";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
@@ -57,7 +61,14 @@ export default async function AdminTasksPage() {
   
   const { data: rawActions } = await supabase
     .from("corrective_actions")
-    .select("id, finding_description, severity, action_required, status, due_date, assigned_user_id, property_id, created_by")
+    .select(
+      "id, finding_description, severity, action_required, status, due_date, assigned_user_id, property_id, created_by, created_at, completed_at, completion_remarks, completion_photo_url, completion_photo_urls"
+    )
+    .order("created_at", { ascending: false });
+
+  const { data: rawHistory } = await supabaseAdmin
+    .from("task_history")
+    .select("*")
     .order("created_at", { ascending: false });
 
   const { data: properties } = await supabase
@@ -69,6 +80,25 @@ export default async function AdminTasksPage() {
   // Build a lookup map from profiles to join manually (avoids ambiguous FK hint issues)
   const personnelMap = new Map((personnel || []).map((p: any) => [p.id, p.full_name || p.email || "Unknown"]));
   const propertyMap = new Map((properties || []).map((p: any) => [p.id, p.property_name]));
+
+  const historyByTask = new Map<string, TaskHistoryEntry[]>();
+  for (const h of rawHistory || []) {
+    const entry: TaskHistoryEntry = {
+      id: h.id,
+      task_id: h.task_id,
+      event_type: h.event_type,
+      summary: h.summary,
+      details: h.details || null,
+      actor_id: h.actor_id || null,
+      actor_name: h.actor_id
+        ? personnelMap.get(h.actor_id) || "Unknown"
+        : "System",
+      created_at: h.created_at,
+    };
+    const arr = historyByTask.get(h.task_id) || [];
+    arr.push(entry);
+    historyByTask.set(h.task_id, arr);
+  }
 
   const actions = rawActions?.map(a => ({
     ...a,
@@ -170,6 +200,10 @@ export default async function AdminTasksPage() {
                         canClose={canCloseGeneral || action.created_by === user.id} 
                       />
                       
+                      <TaskHistoryModal
+                        task={action}
+                        history={historyByTask.get(action.id) || []}
+                      />
                       <TaskDetailsSheet 
                         task={action} 
                         properties={properties || []} 

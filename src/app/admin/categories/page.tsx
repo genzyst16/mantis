@@ -1,27 +1,54 @@
-import { createClient } from "@/lib/supabase/server";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { AddCategoryModal } from "@/components/AddCategoryModal";
+import { JobOrderCategoriesSection } from "@/components/JobOrderCategoriesSection";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
   const supabase = await createClient();
-  
-  const { data: categories } = await supabase
-    .from("equipment_categories")
-    .select("*")
-    .order("name", { ascending: true });
+  const supabaseAdmin = createAdminClient();
+
+  const [{ data: categories }, { data: jobOrderCategories }] = await Promise.all([
+    supabase
+      .from("equipment_categories")
+      .select("*")
+      .order("name", { ascending: true }),
+    supabaseAdmin
+      .from("job_order_categories")
+      .select("*")
+      .order("name", { ascending: true }),
+  ]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Categories</h2>
+        <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Categories
+        </h2>
         <AddCategoryModal />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>System Categories</CardTitle>
-          <CardDescription>Define custom equipment classifications for your properties.</CardDescription>
+          <CardTitle>Equipment Categories</CardTitle>
+          <CardDescription>
+            Define custom equipment classifications for your properties.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -35,7 +62,10 @@ export default async function AdminCategoriesPage() {
             <TableBody>
               {(!categories || categories.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center text-slate-500 py-6">
+                  <TableCell
+                    colSpan={3}
+                    className="text-center text-slate-500 py-6"
+                  >
                     No categories found. Run the SQL migration to insert defaults.
                   </TableCell>
                 </TableRow>
@@ -43,7 +73,9 @@ export default async function AdminCategoriesPage() {
               {categories?.map((cat: any) => (
                 <TableRow key={cat.id}>
                   <TableCell className="font-medium">{cat.name}</TableCell>
-                  <TableCell className="text-slate-500">{cat.description || "N/A"}</TableCell>
+                  <TableCell className="text-slate-500">
+                    {cat.description || "N/A"}
+                  </TableCell>
                   <TableCell className="text-sm text-slate-400">
                     {new Date(cat.created_at).toLocaleDateString()}
                   </TableCell>
@@ -53,6 +85,8 @@ export default async function AdminCategoriesPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <JobOrderCategoriesSection categories={jobOrderCategories || []} />
     </div>
   );
 }

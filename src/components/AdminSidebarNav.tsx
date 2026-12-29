@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building, FileCode, MapPin, ListTree, Map, Clock, FileText, Wrench, Settings, Users, Activity, Shield, BookOpen, Info, Zap, Hammer, Wind, ClipboardCheck } from "lucide-react";
+import { LayoutDashboard, Building, FileCode, MapPin, ListTree, Map, Clock, FileText, Wrench, Settings, Users, Activity, Shield, BookOpen, Info, Zap, Hammer, Wind, ClipboardCheck, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
@@ -29,6 +29,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/checkpoints", label: "Checkpoints", icon: MapPin },
       { href: "/admin/tasks", label: "Tasks", icon: Wrench },
+      { href: "/admin/job-orders", label: "Job Orders", icon: ClipboardList },
       { href: "/admin/schedules", label: "Schedules", icon: Clock },
     ]
   },
