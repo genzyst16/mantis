@@ -13,6 +13,13 @@ const VALID_OVERALL_STATUSES = [
   "Not Used",
 ] as const;
 
+type RoomChecklistHistoryEventType =
+  | "checked"
+  | "marked_not_used"
+  | "finding_cleared"
+  | "updated"
+  | "comment";
+
 async function canAccessProperty(
   supabaseAdmin: ReturnType<typeof createAdminClient>,
   userId: string,
@@ -40,6 +47,59 @@ async function canAccessProperty(
     .maybeSingle();
 
   return Boolean(link);
+}
+
+async function findUnresolvedPriorFinding(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  roomId: string,
+  checkDate: string
+): Promise<{ id: string; check_date: string } | null> {
+  const { data } = await supabaseAdmin
+    .from("room_daily_checklists")
+    .select("id, check_date")
+    .eq("room_id", roomId)
+    .lt("check_date", checkDate)
+    .eq("overall_status", "Needs Attention")
+    .is("resolved_at", null)
+    .order("check_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return data || null;
+}
+
+async function recordRoomChecklistHistory(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  entry: {
+    room_id: string;
+    property_id: string;
+    check_date: string;
+    event_type: RoomChecklistHistoryEventType;
+    summary: string;
+    details?: Record<string, unknown>;
+    actor_id?: string | null;
+  }
+) {
+  const { error } = await supabaseAdmin.from("room_checklist_history").insert({
+    room_id: entry.room_id,
+    property_id: entry.property_id,
+    check_date: entry.check_date,
+    event_type: entry.event_type,
+    summary: entry.summary,
+    details: entry.details ?? {},
+    actor_id: entry.actor_id ?? null,
+  });
+
+  if (error) {
+    console.error("Error recording room checklist history:", error.message);
+  }
+}
+
+function extractIssues(items: unknown[]): Record<string, unknown>[] {
+  return items.filter(
+    (item): item is Record<string, unknown> =>
+      !!item && typeof item === "object" && (item as { status?: string }).status === "Issue"
+  );
 }
 
 export async function saveRoomDailyChecklist(formData: FormData) {
@@ -90,10 +150,21 @@ export async function saveRoomDailyChecklist(formData: FormData) {
     return { error: "You are not assigned to this property." };
   }
 
-  // Check existing row to preserve photo if not replaced/removed
+  const unresolvedPrior = await findUnresolvedPriorFinding(
+    supabaseAdmin,
+    room.id,
+    checkDate
+  );
+  if (unresolvedPrior) {
+    return {
+      error: `This room has an unresolved "Needs Attention" finding from ${unresolvedPrior.check_date}. Please clear the previous finding first.`,
+    };
+  }
+
+  // Check existing row to preserve photo and determine event type
   const { data: existing } = await supabaseAdmin
     .from("room_daily_checklists")
-    .select("photo_url")
+    .select("id, photo_url")
     .eq("room_id", roomId)
     .eq("check_date", checkDate)
     .maybeSingle();
@@ -139,6 +210,7 @@ export async function saveRoomDailyChecklist(formData: FormData) {
   }
 
   const now = new Date().toISOString();
+  const finalItems = wasUsed ? parsedItems : [];
   const { error: upsertError } = await supabaseAdmin
     .from("room_daily_checklists")
     .upsert(
@@ -148,7 +220,7 @@ export async function saveRoomDailyChecklist(formData: FormData) {
         check_date: checkDate,
         was_used: wasUsed,
         overall_status: overallStatus,
-        checklist_items_json: wasUsed ? parsedItems : [],
+        checklist_items_json: finalItems,
         remarks: remarks || null,
         photo_url: photoUrl,
         checked_by: user.id,
@@ -161,6 +233,38 @@ export async function saveRoomDailyChecklist(formData: FormData) {
   if (upsertError) {
     return { error: upsertError.message };
   }
+
+  const issues = extractIssues(finalItems);
+  const eventType: RoomChecklistHistoryEventType = !wasUsed
+    ? "marked_not_used"
+    : existing
+    ? "updated"
+    : "checked";
+  const summary = !wasUsed
+    ? "Room marked as Not Used"
+    : existing
+    ? `Room checklist updated (${overallStatus}${
+        issues.length > 0 ? `, ${issues.length} issue(s)` : ""
+      })`
+    : `Room checked (${overallStatus}${
+        issues.length > 0 ? `, ${issues.length} issue(s)` : ""
+      })`;
+
+  await recordRoomChecklistHistory(supabaseAdmin, {
+    room_id: room.id,
+    property_id: room.property_id,
+    check_date: checkDate,
+    event_type: eventType,
+    summary,
+    details: {
+      was_used: wasUsed,
+      overall_status: overallStatus,
+      issues,
+      remarks: remarks || null,
+      photo_url: photoUrl,
+    },
+    actor_id: user.id,
+  });
 
   revalidatePath("/admin/room-checklist");
   revalidatePath("/dashboard/room-checklist");
@@ -195,6 +299,17 @@ export async function markRoomNotUsed(roomId: string, checkDate: string) {
     return { error: "You are not assigned to this property." };
   }
 
+  const unresolvedPrior = await findUnresolvedPriorFinding(
+    supabaseAdmin,
+    room.id,
+    checkDate
+  );
+  if (unresolvedPrior) {
+    return {
+      error: `This room has an unresolved "Needs Attention" finding from ${unresolvedPrior.check_date}. Please clear the previous finding first.`,
+    };
+  }
+
   const now = new Date().toISOString();
   const { error } = await supabaseAdmin
     .from("room_daily_checklists")
@@ -214,6 +329,98 @@ export async function markRoomNotUsed(roomId: string, checkDate: string) {
     );
 
   if (error) return { error: error.message };
+
+  await recordRoomChecklistHistory(supabaseAdmin, {
+    room_id: room.id,
+    property_id: room.property_id,
+    check_date: checkDate,
+    event_type: "marked_not_used",
+    summary: "Room marked as Not Used",
+    details: {
+      was_used: false,
+      overall_status: "Not Used",
+      issues: [],
+    },
+    actor_id: user.id,
+  });
+
+  revalidatePath("/admin/room-checklist");
+  revalidatePath("/dashboard/room-checklist");
+  revalidatePath("/property-manager", "layout");
+  return { success: true };
+}
+
+export async function clearRoomPriorFinding(
+  checklistId: string,
+  resolutionNotes: string
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Unauthorized" };
+
+  const trimmedNotes = (resolutionNotes ?? "").trim();
+  if (!trimmedNotes) {
+    return { error: "Please describe how the previous finding was resolved." };
+  }
+
+  const supabaseAdmin = createAdminClient();
+  const { data: row, error: fetchError } = await supabaseAdmin
+    .from("room_daily_checklists")
+    .select(
+      "id, room_id, property_id, check_date, overall_status, remarks, checklist_items_json, resolved_at"
+    )
+    .eq("id", checklistId)
+    .single();
+
+  if (fetchError || !row) {
+    return { error: "Checklist record not found." };
+  }
+
+  const allowed = await canAccessProperty(supabaseAdmin, user.id, row.property_id);
+  if (!allowed) {
+    return { error: "You are not assigned to this property." };
+  }
+
+  if (row.resolved_at) {
+    return { error: "This finding has already been cleared." };
+  }
+
+  const now = new Date().toISOString();
+  const { error: updateError } = await supabaseAdmin
+    .from("room_daily_checklists")
+    .update({
+      resolved_at: now,
+      resolved_by: user.id,
+      resolution_notes: trimmedNotes,
+      updated_at: now,
+    })
+    .eq("id", checklistId);
+
+  if (updateError) {
+    return { error: updateError.message };
+  }
+
+  const originalIssues = extractIssues(
+    Array.isArray(row.checklist_items_json) ? row.checklist_items_json : []
+  );
+
+  await recordRoomChecklistHistory(supabaseAdmin, {
+    room_id: row.room_id,
+    property_id: row.property_id,
+    check_date: row.check_date,
+    event_type: "finding_cleared",
+    summary: `Cleared "Needs Attention" finding from ${row.check_date}`,
+    details: {
+      checklist_id: row.id,
+      resolution_notes: trimmedNotes,
+      original_remarks: row.remarks || null,
+      original_issues: originalIssues,
+    },
+    actor_id: user.id,
+  });
+
   revalidatePath("/admin/room-checklist");
   revalidatePath("/dashboard/room-checklist");
   revalidatePath("/property-manager", "layout");

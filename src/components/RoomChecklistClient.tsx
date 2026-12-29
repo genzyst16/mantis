@@ -24,7 +24,12 @@ import {
   markRoomNotUsed,
   saveRoomDailyChecklist,
 } from "@/app/admin/room-checklist/actions";
+import { ClearRoomFindingModal } from "@/components/ClearRoomFindingModal";
 import { ExportButtons } from "@/components/ExportButtons";
+import {
+  RoomChecklistHistoryModal,
+  type RoomChecklistHistoryEntry,
+} from "@/components/RoomChecklistHistoryModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,6 +105,9 @@ export interface RoomChecklistRecord {
   photo_url: string | null;
   checked_by_name: string;
   checked_at: string;
+  resolved_at: string | null;
+  resolved_by_name: string | null;
+  resolution_notes: string | null;
 }
 
 const STANDARD_ITEMS = [
@@ -592,11 +600,13 @@ export function RoomChecklistClient({
   properties,
   rooms,
   checklists,
+  history = [],
   initialDate,
 }: {
   properties: ChecklistPropertyOption[];
   rooms: ChecklistRoomItem[];
   checklists: RoomChecklistRecord[];
+  history?: RoomChecklistHistoryEntry[];
   initialDate: string;
 }) {
   const [selectedDate, setSelectedDate] = useState(initialDate);
@@ -644,6 +654,33 @@ export function RoomChecklistClient({
     }
     return map;
   }, [checklists, selectedDate]);
+
+  const unresolvedPriorByRoom = useMemo(() => {
+    const map = new Map<string, RoomChecklistRecord>();
+    for (const c of checklists) {
+      if (
+        c.check_date < selectedDate &&
+        c.overall_status === "Needs Attention" &&
+        !c.resolved_at
+      ) {
+        const existing = map.get(c.room_id);
+        if (!existing || c.check_date > existing.check_date) {
+          map.set(c.room_id, c);
+        }
+      }
+    }
+    return map;
+  }, [checklists, selectedDate]);
+
+  const historyByRoom = useMemo(() => {
+    const map = new Map<string, RoomChecklistHistoryEntry[]>();
+    for (const h of history) {
+      const arr = map.get(h.room_id) || [];
+      arr.push(h);
+      map.set(h.room_id, arr);
+    }
+    return map;
+  }, [history]);
 
   const filteredHistory = useMemo(() => {
     return checklists.filter((c) => {
@@ -942,8 +979,19 @@ export function RoomChecklistClient({
                   ) : (
                     filteredRooms.map((room) => {
                       const record = checklistByRoomForDate.get(room.id);
+                      const unresolvedPrior = unresolvedPriorByRoom.get(room.id);
+                      const roomLabel = room.room_name
+                        ? `Room ${room.room_number} (${room.room_name})`
+                        : `Room ${room.room_number}`;
                       return (
-                        <TableRow key={room.id}>
+                        <TableRow
+                          key={room.id}
+                          className={
+                            unresolvedPrior
+                              ? "bg-amber-50/40 dark:bg-amber-950/15"
+                              : undefined
+                          }
+                        >
                           <TableCell className="text-sm">{room.property_name}</TableCell>
                           <TableCell>
                             <div className="font-medium">Room {room.room_number}</div>
@@ -994,6 +1042,11 @@ export function RoomChecklistClient({
                           </TableCell>
                           <TableCell>
                             {record ? getConditionBadge(record.overall_status) : "—"}
+                            {unresolvedPrior && (
+                              <div className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                                Clear prior finding ({unresolvedPrior.check_date})
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell className="text-xs">
                             {record ? (
@@ -1009,22 +1062,37 @@ export function RoomChecklistClient({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              <RoomCheckModal
-                                room={room}
-                                checkDate={selectedDate}
-                                existing={record}
+                              <RoomChecklistHistoryModal
+                                roomLabel={roomLabel}
+                                propertyName={room.property_name}
+                                selectedDate={selectedDate}
+                                history={historyByRoom.get(room.id) || []}
                               />
-                              {(!record || record.was_used) && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-xs text-slate-500"
-                                  disabled={markingId === room.id}
-                                  onClick={() => handleMarkNotUsed(room)}
-                                >
-                                  Not Used
-                                </Button>
+                              {unresolvedPrior ? (
+                                <ClearRoomFindingModal
+                                  roomLabel={roomLabel}
+                                  finding={unresolvedPrior}
+                                />
+                              ) : (
+                                <>
+                                  <RoomCheckModal
+                                    room={room}
+                                    checkDate={selectedDate}
+                                    existing={record}
+                                  />
+                                  {(!record || record.was_used) && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-xs text-slate-500"
+                                      disabled={markingId === room.id}
+                                      onClick={() => handleMarkNotUsed(room)}
+                                    >
+                                      Not Used
+                                    </Button>
+                                  )}
+                                </>
                               )}
                             </div>
                           </TableCell>

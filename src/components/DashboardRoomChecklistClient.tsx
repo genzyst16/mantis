@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { addDays, format, subDays } from "date-fns";
 import {
   AlertCircle,
+  AlertTriangle,
   Camera,
   CheckCircle2,
   ChevronLeft,
@@ -19,6 +20,11 @@ import {
   markRoomNotUsed,
   saveRoomDailyChecklist,
 } from "@/app/admin/room-checklist/actions";
+import { ClearRoomFindingModal } from "@/components/ClearRoomFindingModal";
+import {
+  RoomChecklistHistoryModal,
+  type RoomChecklistHistoryEntry,
+} from "@/components/RoomChecklistHistoryModal";
 import type {
   ChecklistEntryItem,
   ChecklistPropertyOption,
@@ -246,13 +252,23 @@ function MobileRoomCheckModal({
     status: "Pass" | "Issue" | "N/A"
   ) => {
     setItems((prev) => {
-      const next = prev.map((it) => (it.key === key ? { ...it, status } : it));
+      const next = prev.map((it) =>
+        it.key === key
+          ? { ...it, status, note: status === "Issue" ? it.note || "" : "" }
+          : it
+      );
       const hasIssue = next.some((it) => it.status === "Issue");
       if (hasIssue && overallStatus === "Passed") {
         setOverallStatus("Needs Attention");
       }
       return next;
     });
+  };
+
+  const updateItemNote = (key: string, note: string) => {
+    setItems((prev) =>
+      prev.map((it) => (it.key === key ? { ...it, note } : it))
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -355,40 +371,47 @@ function MobileRoomCheckModal({
                 </Label>
                 <div className="divide-y rounded-lg border">
                   {items.map((item) => (
-                    <div
-                      key={item.key}
-                      className="p-2.5 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium leading-tight">
-                          {item.label}
-                        </p>
-                        {item.kind === "equipment" && (
-                          <span className="text-[10px] text-sky-600">
-                            Tagged Equipment
-                          </span>
-                        )}
+                    <div key={item.key} className="p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium leading-tight">
+                            {item.label}
+                          </p>
+                          {item.kind === "equipment" && (
+                            <span className="text-[10px] text-sky-600">
+                              Tagged Equipment
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {(["Pass", "Issue", "N/A"] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => updateItemStatus(item.key, st)}
+                              className={`rounded px-2 py-1 text-[11px] font-medium border transition-colors ${
+                                item.status === st
+                                  ? st === "Pass"
+                                    ? "bg-emerald-600 text-white border-emerald-600"
+                                    : st === "Issue"
+                                    ? "bg-red-600 text-white border-red-600"
+                                    : "bg-slate-600 text-white border-slate-600"
+                                  : "bg-background text-muted-foreground border-input"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {(["Pass", "Issue", "N/A"] as const).map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => updateItemStatus(item.key, st)}
-                            className={`rounded px-2 py-1 text-[11px] font-medium border transition-colors ${
-                              item.status === st
-                                ? st === "Pass"
-                                  ? "bg-emerald-600 text-white border-emerald-600"
-                                  : st === "Issue"
-                                  ? "bg-red-600 text-white border-red-600"
-                                  : "bg-slate-600 text-white border-slate-600"
-                                : "bg-background text-muted-foreground border-input"
-                            }`}
-                          >
-                            {st}
-                          </button>
-                        ))}
-                      </div>
+                      {item.status === "Issue" && (
+                        <Input
+                          value={item.note || ""}
+                          onChange={(e) => updateItemNote(item.key, e.target.value)}
+                          placeholder="Reason / issue details..."
+                          className="h-8 text-xs border-red-200 focus-visible:border-red-400"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -494,10 +517,12 @@ export function DashboardRoomChecklistClient({
   properties,
   rooms,
   checklists,
+  history = [],
 }: {
   properties: ChecklistPropertyOption[];
   rooms: ChecklistRoomItem[];
   checklists: RoomChecklistRecord[];
+  history?: RoomChecklistHistoryEntry[];
 }) {
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
@@ -514,6 +539,33 @@ export function DashboardRoomChecklistClient({
     }
     return map;
   }, [checklists]);
+
+  const unresolvedPriorByRoom = useMemo(() => {
+    const map = new Map<string, RoomChecklistRecord>();
+    for (const c of checklists) {
+      if (
+        c.check_date < selectedDate &&
+        c.overall_status === "Needs Attention" &&
+        !c.resolved_at
+      ) {
+        const existing = map.get(c.room_id);
+        if (!existing || c.check_date > existing.check_date) {
+          map.set(c.room_id, c);
+        }
+      }
+    }
+    return map;
+  }, [checklists, selectedDate]);
+
+  const historyByRoom = useMemo(() => {
+    const map = new Map<string, RoomChecklistHistoryEntry[]>();
+    for (const h of history) {
+      const arr = map.get(h.room_id) || [];
+      arr.push(h);
+      map.set(h.room_id, arr);
+    }
+    return map;
+  }, [history]);
 
   const filteredRooms = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -706,8 +758,19 @@ export function DashboardRoomChecklistClient({
                 const record = checklistByRoomDate.get(
                   `${room.id}::${selectedDate}`
                 );
+                const unresolvedPrior = unresolvedPriorByRoom.get(room.id);
+                const roomLabel = room.room_name
+                  ? `Room ${room.room_number} (${room.room_name})`
+                  : `Room ${room.room_number}`;
                 return (
-                  <Card key={room.id}>
+                  <Card
+                    key={room.id}
+                    className={
+                      unresolvedPrior
+                        ? "border-amber-300 bg-amber-50/30 dark:border-amber-900/60 dark:bg-amber-950/15"
+                        : undefined
+                    }
+                  >
                     <CardContent className="p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
@@ -723,6 +786,17 @@ export function DashboardRoomChecklistClient({
                         </div>
                         {getStatusBadge(record)}
                       </div>
+
+                      {unresolvedPrior && (
+                        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+                          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                          <span>
+                            Unresolved <strong>Needs Attention</strong> finding
+                            from <strong>{unresolvedPrior.check_date}</strong>.
+                            Clear it first before updating {selectedDate}.
+                          </span>
+                        </div>
+                      )}
 
                       {room.equipment.length > 0 && (
                         <div className="flex flex-wrap gap-1">
@@ -759,26 +833,43 @@ export function DashboardRoomChecklistClient({
                         </a>
                       )}
 
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t">
-                        {!record && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={markingId === room.id}
-                            onClick={() => handleQuickNotUsed(room.id)}
-                          >
-                            {markingId === room.id && (
-                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            )}
-                            Not Used
-                          </Button>
-                        )}
-                        <MobileRoomCheckModal
-                          room={room}
-                          checkDate={selectedDate}
-                          existing={record}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t">
+                        <RoomChecklistHistoryModal
+                          roomLabel={roomLabel}
+                          propertyName={room.property_name}
+                          selectedDate={selectedDate}
+                          history={historyByRoom.get(room.id) || []}
                         />
+                        <div className="flex items-center gap-2">
+                          {unresolvedPrior ? (
+                            <ClearRoomFindingModal
+                              roomLabel={roomLabel}
+                              finding={unresolvedPrior}
+                            />
+                          ) : (
+                            <>
+                              {!record && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={markingId === room.id}
+                                  onClick={() => handleQuickNotUsed(room.id)}
+                                >
+                                  {markingId === room.id && (
+                                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                  )}
+                                  Not Used
+                                </Button>
+                              )}
+                              <MobileRoomCheckModal
+                                room={room}
+                                checkDate={selectedDate}
+                                existing={record}
+                              />
+                            </>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

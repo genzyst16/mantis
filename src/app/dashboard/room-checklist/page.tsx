@@ -7,6 +7,7 @@ import type {
   RoomChecklistRecord,
   RoomEquipmentBadge,
 } from "@/components/RoomChecklistClient";
+import type { RoomChecklistHistoryEntry } from "@/components/RoomChecklistHistoryModal";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export default async function DashboardRoomChecklistPage() {
     { data: roomsData },
     { data: equipmentData },
     { data: checklistsData },
+    { data: historyData },
     { data: profilesData },
   ] = await Promise.all([
     supabaseAdmin
@@ -75,6 +77,12 @@ export default async function DashboardRoomChecklistPage() {
       .in("property_id", taggedPropertyIds)
       .gte("check_date", sinceDate)
       .order("check_date", { ascending: false }),
+    supabaseAdmin
+      .from("room_checklist_history")
+      .select("*")
+      .in("property_id", taggedPropertyIds)
+      .order("created_at", { ascending: false })
+      .limit(1000),
     supabaseAdmin.from("profiles").select("id, full_name, email"),
   ]);
 
@@ -135,14 +143,37 @@ export default async function DashboardRoomChecklistPage() {
           ? profileMap.get(c.checked_by) || "Unknown"
           : "Unknown",
         checked_at: c.checked_at,
+        resolved_at: c.resolved_at || null,
+        resolved_by_name: c.resolved_by
+          ? profileMap.get(c.resolved_by) || "Unknown"
+          : null,
+        resolution_notes: c.resolution_notes || null,
       };
     });
+
+  const history: RoomChecklistHistoryEntry[] = (historyData || [])
+    .filter((h) => propertyMap.has(h.property_id))
+    .map((h) => ({
+      id: h.id,
+      room_id: h.room_id,
+      property_id: h.property_id,
+      check_date: h.check_date,
+      event_type: h.event_type,
+      summary: h.summary,
+      details: h.details || null,
+      actor_id: h.actor_id || null,
+      actor_name: h.actor_id
+        ? profileMap.get(h.actor_id) || "Unknown"
+        : "System",
+      created_at: h.created_at,
+    }));
 
   return (
     <DashboardRoomChecklistClient
       properties={properties}
       rooms={rooms}
       checklists={checklists}
+      history={history}
     />
   );
 }
