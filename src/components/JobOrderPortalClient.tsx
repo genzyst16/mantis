@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { format } from "date-fns";
 import {
-  ArrowLeft,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -280,7 +278,6 @@ export function JobOrderPortalClient({
   historyByJobOrder,
   categories,
   properties,
-  homeHref,
   requestorName,
   isEmbedded = false,
 }: {
@@ -288,7 +285,6 @@ export function JobOrderPortalClient({
   historyByJobOrder: Record<string, JobOrderHistoryEntry[]>;
   categories: PortalOption[];
   properties: PortalOption[];
-  homeHref: string;
   requestorName: string;
   isEmbedded?: boolean;
 }) {
@@ -348,12 +344,6 @@ export function JobOrderPortalClient({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Link href={homeHref}>
-                <Button variant="outline" size="sm">
-                  <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                  {homeHref === "/admin" ? "Admin" : "Dashboard"}
-                </Button>
-              </Link>
               <form action="/auth/signout" method="post">
                 <Button
                   variant="ghost"

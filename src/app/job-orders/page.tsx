@@ -57,7 +57,7 @@ export default async function JobOrderPortalPage({
   ] = await Promise.all([
     supabaseAdmin
       .from("profiles")
-      .select("id, full_name, email, access_level")
+      .select("id, full_name, email")
       .eq("id", user.id)
       .single(),
     supabaseAdmin
@@ -120,7 +120,6 @@ export default async function JobOrderPortalPage({
 
   const requestorName =
     myProfile?.full_name || myProfile?.email || user.email || "Requestor";
-  const homeHref = myProfile?.access_level === "admin" ? "/admin" : "/dashboard";
 
   const jobOrders: JobOrderSummary[] = (rawJobOrders || []).map((jo) => ({
     id: jo.id,
@@ -182,7 +181,6 @@ export default async function JobOrderPortalPage({
         id: p.id,
         label: p.property_name,
       }))}
-      homeHref={homeHref}
       requestorName={requestorName}
       isEmbedded={isEmbedded}
     />
