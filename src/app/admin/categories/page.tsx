@@ -23,11 +23,31 @@ import {
 import { JobOrderCategoriesSection } from "@/components/JobOrderCategoriesSection";
 import { ProjectCategoriesSection } from "@/components/ProjectCategoriesSection";
 import { RoomInspectionItemsSection } from "@/components/RoomInspectionItemsSection";
+import { getUserPermissions, hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage() {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasPermission(userPerms, "categories.manage")) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[50vh] text-center">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+          Access Denied
+        </h2>
+        <p className="text-slate-500">
+          You do not have permission to manage Categories.
+        </p>
+      </div>
+    );
+  }
+
   const supabaseAdmin = createAdminClient();
 
   const [

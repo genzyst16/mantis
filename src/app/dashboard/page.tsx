@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { QrCode, Clock, CheckCircle, AlertTriangle, Activity, ClipboardList, MapPin } from 'lucide-react';
 import { PushSubscriptionButton } from '@/components/PushSubscriptionButton';
 import { FileTaskModal } from '@/components/FileTaskModal';
-import { getUserPermissions } from '@/lib/permissions';
+import { getUserPermissions, hasPermission } from '@/lib/permissions';
 import Link from 'next/link';
 import { Settings } from 'lucide-react';
 
@@ -19,9 +19,18 @@ export default async function DashboardPage() {
   // 1. Fetch Profile
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, role')
+    .select('full_name, roles(name)')
     .eq('id', user.id)
     .single();
+
+  const roleRelation = profile?.roles as
+    | { name?: string }
+    | { name?: string }[]
+    | null
+    | undefined;
+  const roleName = Array.isArray(roleRelation)
+    ? roleRelation[0]?.name
+    : roleRelation?.name;
 
   const greetingName = profile?.full_name || user.email?.split('@')[0] || 'User';
 
@@ -77,9 +86,11 @@ export default async function DashboardPage() {
     .order('due_date', { ascending: true })
     .limit(5);
 
-  // 6. Check Admin Permissions
+  // 6. Check Dashboard RBAC Permissions
   const userPerms = await getUserPermissions(supabase, user.id);
-  const hasAdminAccess = userPerms.is_super_admin || userPerms.permissions.length > 0;
+  const canAccessAdminPanel = hasPermission(userPerms, 'dashboard.admin_panel');
+  const canScan = hasPermission(userPerms, 'dashboard.scan');
+  const canViewTasks = hasPermission(userPerms, 'dashboard.tasks');
 
   // 4b. Fetch User's Properties to find Unassigned Tasks
   const { data: myProperties } = await supabase
@@ -123,7 +134,7 @@ export default async function DashboardPage() {
             Hello, {greetingName}
           </h2>
           <p className="text-emerald-100 text-sm font-medium">
-            {profile?.role || "Personnel"} • {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+            {roleName || "Personnel"} • {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
           </p>
         </div>
         <div className="bg-white/20 rounded-full p-2">
@@ -131,30 +142,30 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      {/* Big Action Button */}
-      <section className="px-4 flex flex-col gap-3">
-        <Link href="/dashboard/scan">
-          <Button className="w-full h-20 text-lg bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl shadow-xl shadow-emerald-900/20 flex items-center justify-center gap-3 transition-transform active:scale-95">
-            <QrCode className="h-8 w-8" />
-            Scan Checkpoint
-          </Button>
-        </Link>
-        {hasAdminAccess ? (
-          <Link href="/admin">
-            <Button variant="outline" className="w-full h-14 text-slate-700 border-slate-300 rounded-xl flex items-center justify-center gap-2 bg-white">
-              <Settings className="h-5 w-5 text-slate-500" />
-              Go to Admin Panel
-            </Button>
-          </Link>
-        ) : (
-          <Button variant="outline" disabled className="w-full h-14 text-slate-400 border-slate-200 rounded-xl flex items-center justify-center gap-2 bg-slate-50 opacity-60">
-            <Settings className="h-5 w-5 text-slate-300" />
-            Admin Panel (No Access)
-          </Button>
-        )}
-      </section>
+      {/* Big Action Buttons */}
+      {(canScan || canAccessAdminPanel) && (
+        <section className="px-4 flex flex-col gap-3">
+          {canScan && (
+            <Link href="/dashboard/scan">
+              <Button className="w-full h-20 text-lg bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl shadow-xl shadow-emerald-900/20 flex items-center justify-center gap-3 transition-transform active:scale-95">
+                <QrCode className="h-8 w-8" />
+                Scan Checkpoint
+              </Button>
+            </Link>
+          )}
+          {canAccessAdminPanel && (
+            <Link href="/admin">
+              <Button variant="outline" className="w-full h-14 text-slate-700 border-slate-300 rounded-xl flex items-center justify-center gap-2 bg-white dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700">
+                <Settings className="h-5 w-5 text-slate-500" />
+                Go to Admin Panel
+              </Button>
+            </Link>
+          )}
+        </section>
+      )}
 
       {/* Task List */}
+      {canViewTasks && (
       <section>
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2">
@@ -205,9 +216,10 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* Unassigned Tasks */}
-      {unassignedTasks.length > 0 && (
+      {canViewTasks && unassignedTasks.length > 0 && (
         <section>
           <div className="flex justify-between items-end mb-4">
             <div>
@@ -247,6 +259,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Today's Schedule Section */} {/* Assignment List */}
+      {canScan && (
       <section>
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -286,8 +299,10 @@ export default async function DashboardPage() {
           ))}
         </div>
       </section>
+      )}
 
       {/* Recent Activity */}
+      {canScan && (
       <section>
         <div className="flex items-center mb-4 gap-2">
           <Activity className="h-5 w-5 text-emerald-600" />
@@ -320,6 +335,7 @@ export default async function DashboardPage() {
           )}
         </div>
       </section>
+      )}
 
     </div>
   );

@@ -9,8 +9,12 @@ import { cn } from "@/lib/utils";
 
 export function AdminSidebar({
   groupsConfig,
+  userPermissions,
+  isSuperAdmin = false,
 }: {
   groupsConfig?: SidebarGroupConfig[] | null;
+  userPermissions?: string[];
+  isSuperAdmin?: boolean;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -31,7 +35,12 @@ export function AdminSidebar({
         </Button>
       </div>
       
-      <AdminSidebarNav isCollapsed={isCollapsed} groupsConfig={groupsConfig} />
+      <AdminSidebarNav
+        isCollapsed={isCollapsed}
+        groupsConfig={groupsConfig}
+        userPermissions={userPermissions}
+        isSuperAdmin={isSuperAdmin}
+      />
 
       <div className="p-4 border-t border-slate-800">
         <form action="/auth/signout" method="post">

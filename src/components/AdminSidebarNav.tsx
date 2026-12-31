@@ -76,14 +76,27 @@ export function AdminNavIcon({
 export function AdminSidebarNav({
   isCollapsed,
   groupsConfig,
+  userPermissions,
+  isSuperAdmin = false,
 }: {
   isCollapsed?: boolean;
   groupsConfig?: SidebarGroupConfig[] | null;
+  userPermissions?: string[];
+  isSuperAdmin?: boolean;
 }) {
   const pathname = usePathname();
-  const groups = resolveSidebarGroups(groupsConfig).filter(
-    (group) => group.items.length > 0
-  );
+  const canSeeItem = (required?: string[]) => {
+    if (isSuperAdmin || !required || required.length === 0) return true;
+    if (!userPermissions) return true;
+    return required.some((perm) => userPermissions.includes(perm));
+  };
+
+  const groups = resolveSidebarGroups(groupsConfig)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canSeeItem(item.requiredPermissions)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">

@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getUserPermissions, hasAnyPermission } from '@/lib/permissions';
+import { getUserPermissions, hasPermission } from '@/lib/permissions';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -130,23 +130,13 @@ export default async function ProfilePage() {
       } => Boolean(p?.id && p?.property_name)
     );
 
-  const hasAdminAccess =
-    userPerms.is_super_admin ||
-    userPerms.permissions.length > 0 ||
-    profile?.access_level === 'admin' ||
-    profile?.access_level === 'both';
-
-  const hasPropertyManagerAccess =
-    userPerms.is_super_admin ||
-    profile?.access_level === 'admin' ||
-    profile?.access_level === 'both' ||
-    profile?.access_level === 'property_manager' ||
-    hasAnyPermission(userPerms, [
-      'job_orders.view',
-      'job_orders.manage',
-      'room_checklist.view',
-      'room_checklist.manage',
-    ]);
+  const canRooms = hasPermission(userPerms, 'dashboard.rooms');
+  const canJobOrders = hasPermission(userPerms, 'dashboard.job_orders');
+  const hasAdminAccess = hasPermission(userPerms, 'dashboard.admin_panel');
+  const hasPropertyManagerAccess = hasPermission(
+    userPerms,
+    'property_manager.view'
+  );
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
@@ -324,11 +314,13 @@ export default async function ProfilePage() {
       </section>
 
       {/* Quick Access / Portals */}
+      {(canRooms || canJobOrders || hasPropertyManagerAccess || hasAdminAccess) && (
       <section className="px-2 space-y-2.5">
         <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider ml-1 mb-2">
           Quick Access
         </h3>
 
+        {canRooms && (
         <Link href="/dashboard/room-checklist" className="block">
           <Card className="shadow-sm border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors">
             <div className="p-4 flex items-center justify-between gap-3">
@@ -349,7 +341,9 @@ export default async function ProfilePage() {
             </div>
           </Card>
         </Link>
+        )}
 
+        {canJobOrders && (
         <Link href="/job-orders" className="block">
           <Card className="shadow-sm border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors">
             <div className="p-4 flex items-center justify-between gap-3">
@@ -370,6 +364,7 @@ export default async function ProfilePage() {
             </div>
           </Card>
         </Link>
+        )}
 
         {hasPropertyManagerAccess && (
           <Link href="/property-manager" className="block">
@@ -417,6 +412,7 @@ export default async function ProfilePage() {
           </Link>
         )}
       </section>
+      )}
 
       {/* Settings & Actions */}
       <section className="px-2 space-y-2.5">

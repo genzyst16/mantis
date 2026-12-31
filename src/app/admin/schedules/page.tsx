@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreateScheduleModal } from "@/components/CreateScheduleModal";
 import { EditScheduleModal } from "@/components/EditScheduleModal";
 import { DeleteScheduleButton } from "@/components/DeleteScheduleButton";
-import { getUserPermissions, hasPermission } from "@/lib/permissions";
+import { getUserPermissions, hasAnyPermission, hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -15,9 +15,20 @@ export default async function AdminSchedulesPage() {
   if (!user) return null;
 
   const userPerms = await getUserPermissions(supabase, user.id);
-  const canCreate = hasPermission(userPerms, "schedules.create");
-  const canEdit = hasPermission(userPerms, "schedules.edit");
-  const canDelete = hasPermission(userPerms, "schedules.delete");
+  if (!hasAnyPermission(userPerms, ["schedules.view", "schedules.manage"])) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[50vh] text-center">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+          Access Denied
+        </h2>
+        <p className="text-slate-500">
+          You do not have permission to view Schedules.
+        </p>
+      </div>
+    );
+  }
+
+  const canManage = hasPermission(userPerms, "schedules.manage");
 
   const { data: schedules } = await supabase
     .from("inspection_schedules")
@@ -34,7 +45,7 @@ export default async function AdminSchedulesPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Schedules</h2>
         
-        {canCreate && (
+        {canManage && (
           <CreateScheduleModal checkpoints={checkpoints || []} />
         )}
       </div>
@@ -76,8 +87,8 @@ export default async function AdminSchedulesPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      {canEdit && <EditScheduleModal schedule={schedule} checkpoints={checkpoints || []} />}
-                      {canDelete && <DeleteScheduleButton schedule={schedule} />}
+                      {canManage && <EditScheduleModal schedule={schedule} checkpoints={checkpoints || []} />}
+                      {canManage && <DeleteScheduleButton schedule={schedule} />}
                     </div>
                   </TableCell>
                 </TableRow>

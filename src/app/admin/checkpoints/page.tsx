@@ -8,12 +8,31 @@ import { QRCodeModal } from "@/components/QRCodeModal";
 import { CreateCheckpointModal } from "@/components/CreateCheckpointModal";
 import { EditCheckpointModal } from "@/components/EditCheckpointModal";
 import { DeleteCheckpointModal } from "@/components/DeleteCheckpointModal";
+import { getUserPermissions, hasAnyPermission, hasPermission } from "@/lib/permissions";
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminCheckpointsPage(props: { searchParams: Promise<{ tab?: string }> }) {
   const searchParams = await props.searchParams;
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const userPerms = await getUserPermissions(supabase, user.id);
+  if (!hasAnyPermission(userPerms, ["checkpoints.view", "checkpoints.manage"])) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[50vh] text-center">
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">
+          Access Denied
+        </h2>
+        <p className="text-slate-500">
+          You do not have permission to view Checkpoints.
+        </p>
+      </div>
+    );
+  }
+  const canManage = hasPermission(userPerms, "checkpoints.manage");
+
   const supabaseAdmin = createAdminClient();
   const activeTab = searchParams.tab || "all";
   
@@ -36,7 +55,9 @@ export default async function AdminCheckpointsPage(props: { searchParams: Promis
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Checkpoints</h2>
-        <CreateCheckpointModal properties={properties || []} equipment={equipment || []} templates={templates || []} />
+        {canManage && (
+          <CreateCheckpointModal properties={properties || []} equipment={equipment || []} templates={templates || []} />
+        )}
       </div>
 
       <div className="flex space-x-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto pb-px">
@@ -98,8 +119,12 @@ export default async function AdminCheckpointsPage(props: { searchParams: Promis
                   <TableCell>{cp.inspection_templates?.[0]?.template_name || 'None'}</TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-1">
                     <QRCodeModal token={cp.qr_token_hash} checkpointName={cp.checkpoint_name} />
-                    <EditCheckpointModal checkpoint={cp} properties={properties || []} equipment={equipment || []} templates={templates || []} />
-                    <DeleteCheckpointModal checkpoint={cp} />
+                    {canManage && (
+                      <>
+                        <EditCheckpointModal checkpoint={cp} properties={properties || []} equipment={equipment || []} templates={templates || []} />
+                        <DeleteCheckpointModal checkpoint={cp} />
+                      </>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

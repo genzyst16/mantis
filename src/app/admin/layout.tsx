@@ -48,7 +48,11 @@ export default async function AdminLayout({
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-900 flex">
       {/* Sidebar Navigation */}
-      <AdminSidebar groupsConfig={sidebarGroupsConfig} />
+      <AdminSidebar
+        groupsConfig={sidebarGroupsConfig}
+        userPermissions={userPerms.permissions}
+        isSuperAdmin={userPerms.is_super_admin}
+      />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
@@ -72,7 +76,11 @@ export default async function AdminLayout({
                           <span className="text-xl font-bold text-slate-300">Admin</span>
                         </div>
                       </div>
-                      <AdminSidebarNav groupsConfig={sidebarGroupsConfig} />
+                      <AdminSidebarNav
+                        groupsConfig={sidebarGroupsConfig}
+                        userPermissions={userPerms.permissions}
+                        isSuperAdmin={userPerms.is_super_admin}
+                      />
                       <div className="p-4 border-t border-slate-800 shrink-0">
                         <form action="/auth/signout" method="post">
                           <Button variant="ghost" className="w-full justify-start text-slate-300 hover:text-white hover:bg-slate-800" type="submit">

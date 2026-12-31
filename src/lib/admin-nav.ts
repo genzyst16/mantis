@@ -3,6 +3,8 @@ export interface AdminNavItemDef {
   label: string;
   iconKey: string;
   defaultGroupId: string;
+  /** Any one of these permissions grants visibility; omitted means always visible. */
+  requiredPermissions?: string[];
 }
 
 export interface SidebarGroupConfig {
@@ -20,32 +22,32 @@ export interface ResolvedSidebarGroup {
 export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
   // Overview
   { href: "/admin", label: "Dashboard", iconKey: "layout-dashboard", defaultGroupId: "overview" },
-  { href: "/property-manager", label: "Property Manager", iconKey: "building-2", defaultGroupId: "overview" },
-  { href: "/admin/map", label: "Map Reports", iconKey: "map", defaultGroupId: "overview" },
+  { href: "/property-manager", label: "Property Manager", iconKey: "building-2", defaultGroupId: "overview", requiredPermissions: ["property_manager.view"] },
+  { href: "/admin/map", label: "Map Reports", iconKey: "map", defaultGroupId: "overview", requiredPermissions: ["reports.view", "reports.manage"] },
 
   // Facilities
-  { href: "/admin/properties", label: "Properties", iconKey: "building", defaultGroupId: "facilities" },
-  { href: "/admin/room-checklist", label: "Room Checklist", iconKey: "clipboard-check", defaultGroupId: "facilities" },
-  { href: "/admin/equipment", label: "Equipment", iconKey: "settings", defaultGroupId: "facilities" },
-  { href: "/admin/repairs-maintenance", label: "Repairs & Maintenance", iconKey: "hammer", defaultGroupId: "facilities" },
-  { href: "/admin/projects", label: "Projects", iconKey: "folder-kanban", defaultGroupId: "facilities" },
-  { href: "/admin/utilities", label: "Utilities", iconKey: "zap", defaultGroupId: "facilities" },
-  { href: "/admin/hvac", label: "HVAC Management", iconKey: "wind", defaultGroupId: "facilities" },
+  { href: "/admin/properties", label: "Properties", iconKey: "building", defaultGroupId: "facilities", requiredPermissions: ["properties.view", "properties.create", "properties.edit", "properties.delete"] },
+  { href: "/admin/room-checklist", label: "Room Checklist", iconKey: "clipboard-check", defaultGroupId: "facilities", requiredPermissions: ["room_checklist.view", "room_checklist.manage"] },
+  { href: "/admin/equipment", label: "Equipment", iconKey: "settings", defaultGroupId: "facilities", requiredPermissions: ["equipment.view", "equipment.create", "equipment.edit", "equipment.delete"] },
+  { href: "/admin/repairs-maintenance", label: "Repairs & Maintenance", iconKey: "hammer", defaultGroupId: "facilities", requiredPermissions: ["repairs.view", "repairs.manage"] },
+  { href: "/admin/projects", label: "Projects", iconKey: "folder-kanban", defaultGroupId: "facilities", requiredPermissions: ["projects.view", "projects.manage"] },
+  { href: "/admin/utilities", label: "Utilities", iconKey: "zap", defaultGroupId: "facilities", requiredPermissions: ["utilities.view", "utilities.manage"] },
+  { href: "/admin/hvac", label: "HVAC Management", iconKey: "wind", defaultGroupId: "facilities", requiredPermissions: ["hvac.view", "hvac.manage"] },
 
   // Inspections
-  { href: "/admin/checkpoints", label: "Checkpoints", iconKey: "map-pin", defaultGroupId: "inspections" },
-  { href: "/admin/tasks", label: "Tasks", iconKey: "wrench", defaultGroupId: "inspections" },
-  { href: "/admin/job-orders", label: "Job Orders", iconKey: "clipboard-list", defaultGroupId: "inspections" },
-  { href: "/admin/schedules", label: "Schedules", iconKey: "clock", defaultGroupId: "inspections" },
+  { href: "/admin/checkpoints", label: "Checkpoints", iconKey: "map-pin", defaultGroupId: "inspections", requiredPermissions: ["checkpoints.view", "checkpoints.manage"] },
+  { href: "/admin/tasks", label: "Tasks", iconKey: "wrench", defaultGroupId: "inspections", requiredPermissions: ["tasks.view", "tasks.create", "tasks.edit", "tasks.delete"] },
+  { href: "/admin/job-orders", label: "Job Orders", iconKey: "clipboard-list", defaultGroupId: "inspections", requiredPermissions: ["job_orders.view", "job_orders.manage"] },
+  { href: "/admin/schedules", label: "Schedules", iconKey: "clock", defaultGroupId: "inspections", requiredPermissions: ["schedules.view", "schedules.manage"] },
 
   // System & Data
-  { href: "/admin/reports", label: "Reports", iconKey: "file-text", defaultGroupId: "system-data" },
-  { href: "/admin/templates", label: "Templates", iconKey: "file-code", defaultGroupId: "system-data" },
-  { href: "/admin/categories", label: "Categories", iconKey: "list-tree", defaultGroupId: "system-data" },
-  { href: "/admin/personnel", label: "Users", iconKey: "users", defaultGroupId: "system-data" },
-  { href: "/admin/roles", label: "Roles", iconKey: "shield", defaultGroupId: "system-data" },
-  { href: "/admin/audit-logs", label: "Audit Logs", iconKey: "activity", defaultGroupId: "system-data" },
-  { href: "/admin/settings/sidebar", label: "Sidebar Settings", iconKey: "panel-left", defaultGroupId: "system-data" },
+  { href: "/admin/reports", label: "Reports", iconKey: "file-text", defaultGroupId: "system-data", requiredPermissions: ["reports.view", "reports.manage", "reports.insights", "reports.custom", "reports.export"] },
+  { href: "/admin/templates", label: "Templates", iconKey: "file-code", defaultGroupId: "system-data", requiredPermissions: ["templates.view", "templates.manage"] },
+  { href: "/admin/categories", label: "Categories", iconKey: "list-tree", defaultGroupId: "system-data", requiredPermissions: ["categories.manage"] },
+  { href: "/admin/personnel", label: "Users", iconKey: "users", defaultGroupId: "system-data", requiredPermissions: ["users.view", "users.manage"] },
+  { href: "/admin/roles", label: "Roles", iconKey: "shield", defaultGroupId: "system-data", requiredPermissions: ["roles.view", "roles.manage"] },
+  { href: "/admin/audit-logs", label: "Audit Logs", iconKey: "activity", defaultGroupId: "system-data", requiredPermissions: ["reports.view", "reports.manage"] },
+  { href: "/admin/settings/sidebar", label: "Sidebar Settings", iconKey: "panel-left", defaultGroupId: "system-data", requiredPermissions: ["settings.manage"] },
 
   // Help & Info
   { href: "/help", label: "Help & Guides", iconKey: "book-open", defaultGroupId: "help-info" },
