@@ -16,6 +16,10 @@ import {
   UserCheck,
 } from "lucide-react";
 import { addTaskHistoryNote } from "@/app/admin/tasks/actions";
+import {
+  AttachmentGallery,
+  normalizeAttachments,
+} from "@/components/AttachmentUploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -286,26 +290,37 @@ export function TaskHistoryModal({
                         </div>
                       )}
 
-                      {photoUrls.length > 0 && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {photoUrls.map((url, idx) => (
-                            <a
-                              key={`${entry.id}-photo-${idx}`}
-                              href={url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-block"
-                              title={`Open photo ${idx + 1}`}
-                            >
-                              <img
-                                src={url}
-                                alt={`Task attachment ${idx + 1}`}
-                                className="h-16 w-16 rounded border object-cover hover:opacity-80 transition-opacity"
-                              />
-                            </a>
-                          ))}
-                        </div>
-                      )}
+                      {(() => {
+                        const attachments = entry.details
+                          ? normalizeAttachments(entry.details.attachments)
+                          : [];
+                        if (attachments.length > 0) {
+                          return <AttachmentGallery attachments={attachments} />;
+                        }
+                        if (photoUrls.length > 0) {
+                          return (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {photoUrls.map((url, idx) => (
+                                <a
+                                  key={`${entry.id}-photo-${idx}`}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-block"
+                                  title={`Open photo ${idx + 1}`}
+                                >
+                                  <img
+                                    src={url}
+                                    alt={`Task attachment ${idx + 1}`}
+                                    className="h-16 w-16 rounded border object-cover hover:opacity-80 transition-opacity"
+                                  />
+                                </a>
+                              ))}
+                            </div>
+                          );
+                        }
+                        return null;
+                      })()}
 
                       <p className="text-[11px] text-muted-foreground">
                         by {entry.actor_name}

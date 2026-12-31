@@ -70,6 +70,15 @@ async function recordTaskHistory(
   }
 }
 
+export interface TaskAttachmentInput {
+  name: string;
+  url: string;
+  content_type: string;
+  size: number;
+}
+
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
+
 export async function createCorrectiveAction(formData: FormData) {
   const actorId = await getCurrentUserId();
   const supabase = createAdminClient();
@@ -87,9 +96,38 @@ export async function createCorrectiveAction(formData: FormData) {
       ? assigned_user_id_raw
       : null;
   const status = formData.get("status") as string;
+  const attachmentsRaw = formData.get("attachments_json");
 
   if (!finding_description || !severity) {
     return { error: "Task title and severity are required." };
+  }
+
+  const attachments: TaskAttachmentInput[] = [];
+  if (typeof attachmentsRaw === "string" && attachmentsRaw.trim() !== "") {
+    try {
+      const parsed = JSON.parse(attachmentsRaw);
+      if (Array.isArray(parsed)) {
+        for (const att of parsed) {
+          if (!att || typeof att.url !== "string" || !att.url.trim()) continue;
+          if (typeof att.size === "number" && att.size > MAX_ATTACHMENT_BYTES) {
+            return {
+              error: `Attachment "${att.name || "file"}" exceeds the 50 MB size limit.`,
+            };
+          }
+          attachments.push({
+            name: String(att.name || "Attachment").slice(0, 200),
+            url: att.url.trim(),
+            content_type: String(att.content_type || "application/octet-stream"),
+            size:
+              typeof att.size === "number" && Number.isFinite(att.size)
+                ? att.size
+                : 0,
+          });
+        }
+      }
+    } catch {
+      return { error: "Invalid attachment metadata." };
+    }
   }
 
   const resolvedStatus = status
@@ -98,18 +136,40 @@ export async function createCorrectiveAction(formData: FormData) {
     ? "Assigned"
     : "Unassigned";
 
+  if (resolvedStatus === "Completed" && attachments.length === 0) {
+    return {
+      error:
+        "At least one attachment or photo is required when status is set to Completed.",
+    };
+  }
+
+  const imageUrls = attachments
+    .filter((att) => att.content_type.startsWith("image/"))
+    .map((att) => att.url);
+
+  const insertPayload: Record<string, unknown> = {
+    finding_description,
+    severity,
+    action_required: action_required || null,
+    due_date: due_date || null,
+    property_id,
+    assigned_user_id,
+    created_by: actorId,
+    status: resolvedStatus,
+    attachment_urls: attachments,
+  };
+
+  if (resolvedStatus === "Completed") {
+    insertPayload.completed_at = new Date().toISOString();
+    if (imageUrls.length > 0) {
+      insertPayload.completion_photo_url = imageUrls[0];
+      insertPayload.completion_photo_urls = imageUrls;
+    }
+  }
+
   const { data: created, error } = await supabase
     .from("corrective_actions")
-    .insert({
-      finding_description,
-      severity,
-      action_required: action_required || null,
-      due_date: due_date || null,
-      property_id,
-      assigned_user_id,
-      created_by: actorId,
-      status: resolvedStatus,
-    })
+    .insert(insertPayload)
     .select("id, status, severity, assigned_user_id")
     .single();
 
@@ -122,18 +182,26 @@ export async function createCorrectiveAction(formData: FormData) {
     const assigneeName = assigned_user_id
       ? await getProfileName(supabase, assigned_user_id)
       : null;
+    const attachmentSuffix =
+      attachments.length > 0
+        ? ` (${attachments.length} attachment${attachments.length === 1 ? "" : "s"})`
+        : "";
     await recordTaskHistory(supabase, {
       task_id: created.id,
-      event_type: "created",
+      event_type: resolvedStatus === "Completed" ? "completed" : "created",
       summary: assigneeName
-        ? `Task created (${severity}) and assigned to ${assigneeName}`
-        : `Task created (${severity})`,
+        ? `Task created (${severity}) and assigned to ${assigneeName}${attachmentSuffix}`
+        : `Task created (${severity})${attachmentSuffix}`,
       details: {
         severity,
         status: created.status,
         assigned_user_id,
         due_date: due_date || null,
         property_id,
+        attachments,
+        ...(imageUrls.length > 0
+          ? { photo_url: imageUrls[0], photo_urls: imageUrls }
+          : {}),
       },
       actor_id: actorId,
     });

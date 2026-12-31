@@ -16,6 +16,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { addJobOrderHistoryNote } from "@/app/admin/job-orders/actions";
+import {
+  AttachmentGallery,
+  normalizeAttachments,
+  type UploadedAttachment,
+} from "@/components/AttachmentUploader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +62,7 @@ export interface JobOrderSummary {
   due_date: string | null;
   completed_at: string | null;
   resolution_notes: string | null;
+  attachment_urls?: UploadedAttachment[] | unknown;
   created_at: string;
 }
 
@@ -238,6 +244,14 @@ export function JobOrderHistoryModal({
               {jobOrder.assignee_name || "Unassigned"}
             </p>
           </div>
+          {normalizeAttachments(jobOrder.attachment_urls).length > 0 && (
+            <div className="col-span-2 sm:col-span-3 pt-1 border-t">
+              <p className="text-muted-foreground mb-1">Attachments</p>
+              <AttachmentGallery
+                attachments={normalizeAttachments(jobOrder.attachment_urls)}
+              />
+            </div>
+          )}
         </div>
 
         {/* Timeline */}
@@ -287,6 +301,16 @@ export function JobOrderHistoryModal({
                           {remarks}
                         </div>
                       )}
+
+                      {entry.details &&
+                        normalizeAttachments(entry.details.attachments).length >
+                          0 && (
+                          <AttachmentGallery
+                            attachments={normalizeAttachments(
+                              entry.details.attachments
+                            )}
+                          />
+                        )}
 
                       <p className="text-[11px] text-muted-foreground">
                         by {entry.actor_name}

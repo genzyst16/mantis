@@ -114,6 +114,15 @@ async function recordJobOrderHistory(
   }
 }
 
+export interface JobOrderAttachmentInput {
+  name: string;
+  url: string;
+  content_type: string;
+  size: number;
+}
+
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
+
 export async function createJobOrder(data: {
   title: string;
   description?: string;
@@ -123,12 +132,31 @@ export async function createJobOrder(data: {
   priority: JobOrderPriority;
   assigned_to?: string | null;
   due_date?: string | null;
+  attachments?: JobOrderAttachmentInput[];
 }) {
   const actorId = await getCurrentUserId();
   if (!actorId) return { error: "Unauthorized" };
 
   const title = (data.title ?? "").trim();
   if (!title) return { error: "Job order title is required." };
+
+  const attachments: JobOrderAttachmentInput[] = [];
+  if (Array.isArray(data.attachments)) {
+    for (const att of data.attachments) {
+      if (!att || typeof att.url !== "string" || !att.url.trim()) continue;
+      if (typeof att.size === "number" && att.size > MAX_ATTACHMENT_BYTES) {
+        return {
+          error: `Attachment "${att.name || "file"}" exceeds the 50 MB size limit.`,
+        };
+      }
+      attachments.push({
+        name: String(att.name || "Attachment").slice(0, 200),
+        url: att.url.trim(),
+        content_type: String(att.content_type || "application/octet-stream"),
+        size: typeof att.size === "number" && Number.isFinite(att.size) ? att.size : 0,
+      });
+    }
+  }
 
   const priority: JobOrderPriority = VALID_PRIORITIES.includes(data.priority)
     ? data.priority
@@ -160,6 +188,7 @@ export async function createJobOrder(data: {
         requested_by: actorId,
         assigned_to,
         due_date: data.due_date?.trim() || null,
+        attachment_urls: attachments,
       })
       .select("id, reference_number, status")
       .single();
@@ -187,6 +216,11 @@ export async function createJobOrder(data: {
   const parts = [`Job order ${created.reference_number} submitted (${priority} priority)`];
   if (categoryName) parts.push(`under ${categoryName}`);
   if (assigneeName) parts.push(`and assigned to ${assigneeName}`);
+  if (attachments.length > 0) {
+    parts.push(
+      `with ${attachments.length} attachment${attachments.length === 1 ? "" : "s"}`
+    );
+  }
 
   await recordJobOrderHistory(supabaseAdmin, {
     job_order_id: created.id,
@@ -199,6 +233,7 @@ export async function createJobOrder(data: {
       category_id,
       property_id,
       assigned_to,
+      attachments,
     },
     actor_id: actorId,
   });

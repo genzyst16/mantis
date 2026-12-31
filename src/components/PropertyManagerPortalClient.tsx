@@ -25,6 +25,12 @@ import {
   createJobOrder,
   updateJobOrderStatus,
 } from "@/app/admin/job-orders/actions";
+import {
+  AttachmentUploader,
+  revokeAttachmentUrls,
+  uploadAttachmentsToStorage,
+  type AttachmentItem,
+} from "@/components/AttachmentUploader";
 import { CreateTaskModal } from "@/components/CreateTaskModal";
 import {
   JobOrderHistoryModal,
@@ -221,8 +227,15 @@ function NewManagerJobOrderModal({
     useState<(typeof JOB_ORDER_PRIORITIES)[number]>("Medium");
   const [assignedTo, setAssignedTo] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      revokeAttachmentUrls(attachments);
+      setAttachments([]);
+      setAttachmentError(null);
+    }
     setOpen(nextOpen);
     if (nextOpen) {
       setTitle("");
@@ -237,12 +250,37 @@ function NewManagerJobOrderModal({
       setPriority("Medium");
       setAssignedTo("");
       setDueDate("");
+      setAttachments([]);
+      setAttachmentError(null);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAttachmentError(null);
     setIsSubmitting(true);
+
+    let uploadedAttachments: {
+      name: string;
+      url: string;
+      content_type: string;
+      size: number;
+    }[] = [];
+
+    if (attachments.length > 0) {
+      const uploadRes = await uploadAttachmentsToStorage({
+        bucket: "job-order-attachments",
+        folder: "orders",
+        items: attachments,
+      });
+      if (uploadRes.error) {
+        setIsSubmitting(false);
+        setAttachmentError(uploadRes.error);
+        return;
+      }
+      uploadedAttachments = uploadRes.attachments;
+    }
+
     const res = await createJobOrder({
       title,
       description,
@@ -252,12 +290,15 @@ function NewManagerJobOrderModal({
       priority,
       assigned_to: assignedTo || null,
       due_date: dueDate || null,
+      attachments: uploadedAttachments,
     });
     setIsSubmitting(false);
 
     if (res && "error" in res && res.error) {
       alert(res.error);
     } else {
+      revokeAttachmentUrls(attachments);
+      setAttachments([]);
       setOpen(false);
     }
   };
@@ -385,6 +426,17 @@ function NewManagerJobOrderModal({
               placeholder="Provide details for the maintenance team..."
             />
           </div>
+
+          <AttachmentUploader
+            items={attachments}
+            onChange={(next) => {
+              setAttachmentError(null);
+              setAttachments(next);
+            }}
+            disabled={isSubmitting}
+            error={attachmentError}
+            helperText="Attach photos or supporting documents (optional)."
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <Button

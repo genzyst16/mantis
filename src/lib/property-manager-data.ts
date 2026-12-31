@@ -237,6 +237,7 @@ export async function loadPropertyManagerData(user: {
     due_date: jo.due_date || null,
     completed_at: jo.completed_at || null,
     resolution_notes: jo.resolution_notes || null,
+    attachment_urls: Array.isArray(jo.attachment_urls) ? jo.attachment_urls : [],
     created_at: jo.created_at,
   }));
 
